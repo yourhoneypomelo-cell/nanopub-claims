@@ -307,7 +307,10 @@ def _tables(a):
         t = para["text"]
         if para["kind"] in ("body", "fragment") and len(__import__("re").findall(r"\d", t)) >= 6 and \
                 __import__("re").search(r"(\b\d+(?:\.\d+)?\s+){3,}", t):
-            out.append({"ref": "%s#row" % para["pid"], "page": para["page"], "text": tn_compact_display(t)})
+            prev = idx.paras[[q[0]["pid"] for q in idx.paras].index(para["pid"]) - 1][0] if idx.paras else None
+            ctx = prev["text"] if prev and len(prev["text"]) > 20 and prev["kind"] in ("caption", "body") else None
+            out.append({"ref": "%s#row" % para["pid"], "page": para["page"], "text": tn_compact_display(t),
+                        **({"header_or_caption": tn_compact_display(ctx)} if ctx else {})})
     return _j.dumps({"tables": out[:40], "how": "add a claim with \"evidence\": [{\"table_ref\": \"S1:p4.3#row\"}] "
                                               "for one of these rows"}, ensure_ascii=False, indent=1)
 

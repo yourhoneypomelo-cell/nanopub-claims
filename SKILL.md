@@ -14,6 +14,11 @@ output contract and write TriG/JSON-LD/CSV. **The scripts never invent content.*
 - Follow the steps below in order. About 12-20 tool calls in total.
 - **Think at most one line per sentence.** Writing an essay in your reasoning is what kills a run: the reply
   is cut at 16k tokens, nothing after it is sent, and a split case then scores 0. Decide, call the script.
+- **Never decode a table in your head.** Table paragraphs are runs of numbers without column alignment; trying
+  to rebuild the grid in your reasoning burns the 16k reply and produces wrong facts. Copy the row text as
+  evidence (`{"from": "S1:p6.14#1"}`) and put the row's own numbers in the statement; say in `limitations`
+  that the column header was read from the caption. If a number cannot be tied to its column confidently,
+  leave the claim out and list it in `uncertainties`.
 - **Write claims a paragraph at a time with `np.py apply`** (step 2), never a long hand-written JSON block:
   long replies are cut off at 16k tokens and everything unwritten is lost.
 - Do not read this skill's source code and do not edit files in `/app/work`. Pages, cross-page
