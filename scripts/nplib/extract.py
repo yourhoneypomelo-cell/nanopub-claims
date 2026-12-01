@@ -575,6 +575,8 @@ def build_document(source_id, path, workdir):
                 size_chars[b["size"]] += len(b["text"])
     body_size = size_chars.most_common(1)[0][0] if size_chars else None
     section, in_refs = None, False
+    front_matter = re.compile(r"^\s*(citation:|editor:|received:|accepted:|published:|copyright:|open access|"
+                              r"a111+|research article|plos)", re.I)
     for p in pages:
         n = 0
         for b in p["blocks"]:
@@ -582,6 +584,8 @@ def build_document(source_id, path, workdir):
             if not text:
                 continue
             kind = classify(text)
+            if front_matter.match(text) and kind == "body":
+                kind = "fragment"   # front-matter line, not part of the Abstract's conclusions
             if (kind != "heading" and body_size and b.get("size") and b["size"] >= body_size + 0.9
                     and len(text) <= 90 and tn.word_count(text) <= 12 and not text.rstrip().endswith((".", ","))
                     and not CAPTION_RE.match(text) and p["page"] > 1 and "\n" not in text.strip()):
