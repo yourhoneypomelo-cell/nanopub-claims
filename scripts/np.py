@@ -231,6 +231,8 @@ def _apply(a, edits):
         pid, _, part = ref.partition("#")
         p = idx.get(pid.strip())
         text = tn.clause_ref_text(p["text"], part) if p and part else None
+        if not text and p and ed.get("table_ref") or (not text and p and part == "row"):
+            text = tn.collapse(p["text"])
         if not text:
             problems.append({"ref": ref, "problem": "no such clause; run np.py show <pid> to see refs"})
             continue
@@ -255,7 +257,7 @@ def _apply(a, edits):
         row = {"statement": stmt, "subject": subj, "relation": rel, "object": obj or "(as stated in the paper)",
                "claim_type": ct, "certainty": ed.get("certainty") or ("hedged" if tn.has_any(text, tn.HEDGES)
                                                                      else "asserted"),
-               "qualifiers": ed.get("qualifiers") or [], "evidence": [{"clause": ref}]}
+               "qualifiers": ed.get("qualifiers") or [], "evidence": [{"table_ref": ref} if ref.endswith("#row") else {"clause": ref}]}
         if obj == "(as stated in the paper)":
             row["object"] = re.sub(r"^(the|a|an)\s+", "", (tn.sentences(text)[0][:40] if text else "stated"))
         while "C%02d" % k in used:

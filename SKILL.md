@@ -12,6 +12,8 @@ output contract and write TriG/JSON-LD/CSV. **The scripts never invent content.*
 ## Rules for this run (64 requests, 900 s, 16k tokens per reply)
 
 - Follow the steps below in order. About 12-20 tool calls in total.
+- **Think at most one line per sentence.** Writing an essay in your reasoning is what kills a run: the reply
+  is cut at 16k tokens, nothing after it is sent, and a split case then scores 0. Decide, call the script.
 - **Write claims a paragraph at a time with `np.py apply`** (step 2), never a long hand-written JSON block:
   long replies are cut off at 16k tokens and everything unwritten is lost.
 - Do not read this skill's source code and do not edit files in `/app/work`. Pages, cross-page
