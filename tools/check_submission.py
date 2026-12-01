@@ -7,8 +7,10 @@ import sys
 root = sys.argv[1] if len(sys.argv) > 1 else os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 errors, files, total = [], [], 0
 for d, dirs, fs in os.walk(root):
-    dirs[:] = [x for x in dirs if x not in ("__pycache__",)]
+    dirs[:] = [x for x in dirs if x not in ("__pycache__", ".git")]
     for f in fs:
+        if f in (".gitignore", ".gitattributes"):
+            continue
         p = os.path.join(d, f)
         if os.path.islink(p):
             errors.append("symlink: " + p)
