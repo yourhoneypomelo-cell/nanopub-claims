@@ -29,22 +29,28 @@ output contract and write TriG/JSON-LD/CSV. **The scripts never invent content.*
 python3 $S/np.py prepare --input /input --work /app/work --output /app/output
 ```
 
-**2. Read** (2-5 calls). Read `/input/task.md`, then the file that fits the task:
+**2. Read** (2-5 calls). Read `/input/task.md` and write down the scope in one line (which sections,
+which paragraph, which questions). Then read the file that fits the task:
 
 | Task asks to | Read | Then write |
 | --- | --- | --- |
-| split conclusions / extract assertions / build nanopubs | `/app/work/candidates.md`, then the in-scope paragraphs (`np.py show S1:p1.6 S1:p14.4`) | `claims` |
+| split conclusions / extract assertions / build nanopubs | `/app/work/sections.md` (every section with its paragraph ids), then the in-scope paragraphs with `np.py show <pid>` | `claims` |
 | answer questions | `/app/work/items.md` (each question with its likely evidence paragraphs) | `answers` (+ `claims` for the facts) |
 | verify given assertions | `/app/work/items.md` | `answers`, one verdict per assertion |
 
-`np.py find "words"` searches the paper; `np.py show <pid>` prints a whole paragraph. `paragraphs.md` holds
-the full text if you need it; read only the parts in scope.
+"First paragraph of the Discussion" is the first id listed under Discussion in `sections.md`; showing a
+heading id prints the paragraph after it. `np.py find "words"` searches the paper. `candidates.md` lists
+likely claim sentences of the whole paper when the scope is "the main conclusions".
 
 **Work one paragraph at a time.** `np.py show S1:p1.6 S1:p14.5` prints only the first paragraph, as
-numbered sentences, and tells you which one comes next. Write that paragraph's claims with `add`
-straight away, then show the next one. Keep your thinking short: decide each sentence's claims in one
-line each and write them. Never plan the claims of more than one paragraph before calling `add`; the
+numbered sentences and clauses (`(5a)`, `(5b)`), and tells you which one comes next. Write that
+paragraph's claims with `add` straight away, then show the next one. Keep your thinking short: one line
+per sentence, then write. Never plan the claims of more than one paragraph before calling `add`; the
 reply is cut off at 16k tokens and everything unwritten is lost.
+
+**Cite evidence by reference, do not copy it.** Use `{"clause": "S1:p1.6#5b"}` for clause b of sentence 5,
+or `{"clause": "S1:p1.6#5"}` for the whole sentence. The script fills in the exact words. Pick the
+smallest clause that alone supports the claim.
 
 **3. Write in batches** (1 call per batch of at most 8 items)
 
@@ -81,9 +87,25 @@ Claim (one claim per object):
  "subject": "mid-summer flying insect biomass", "relation": "decreases", "object": "82% over 27 years",
  "qualifiers": [{"type": "location", "value": "63 nature protection areas in Germany"}],
  "claim_type": "quantitative_finding", "certainty": "asserted",
- "evidence": [{"quote": "mid-summer decline of 82% in flying insect biomass over the 27 years of study",
-               "pid": "S1:p1.6", "evidence_type": "direct_data"}]}
+ "evidence": [{"clause": "S1:p1.6#5b", "evidence_type": "direct_data"}]}
 ```
+
+`{"quote": "exact words", "pid": "S1:p1.6"}` also works when no clause fits (a table row, part of a
+clause).
+
+**Decide each sentence's type first** (one line each):
+
+| Sentence says | Type | Example |
+| --- | --- | --- |
+| what this paper found from its data | `finding` / `quantitative_finding` (has a number) / `negative_finding` (no effect) | "we estimate a seasonal decline of 76%" |
+| what the authors did | `method` | "we used Malaise traps in 63 areas" |
+| this paper's result against other work | `comparison` | "this exceeds the 58% decline reported for vertebrates [56]" |
+| what others found or the field believes | `background` + `evidence_type: citation` | "in that study, suction traps showed a decline at one site" |
+| "may", "is expected to", "we propose" | `hypothesis` + `certainty: hedged` or `speculative` | "loss is expected to provoke cascading effects" |
+| "should", "must be taken into account", "future work" | `finding` + `relation: recommends` | "must be taken into account in evaluating declines" |
+
+Keep background sentences in scope as claims but typed `background`: the reviewer then sees they are not
+presented as the paper's findings.
 
 Answer to a question, or verdict on an assertion (`question_id` = the id in case.json):
 
