@@ -73,7 +73,7 @@ def _add(a):
     for i, raw_c in enumerate(rows, 1):
         c = fz.normalise_claim(raw_c, i, vocab)
         fz.bind_evidence(c, idx, vocab)
-        c["quality_issues"] = quality.check_claim(c, vocab, lambda pid: (idx.get(pid) or {}).get("text"))
+        c["quality_issues"] = quality.check_claim(c, vocab, idx.text_fn())
         c["support_status"] = quality.support_status(c)
         report.append({"claim_id": c["claim_id"], "statement": c["statement"][:70], "support": c["support_status"],
                        "evidence": [(e["match"], e.get("pid")) for e in c["evidence"]],
@@ -98,7 +98,7 @@ def _add(a):
 
 def main(argv=None):
     ap = argparse.ArgumentParser(description="nanopub-claims")
-    ap.add_argument("cmd", choices=["prepare", "find", "show", "locate", "add", "check", "finalize"])
+    ap.add_argument("cmd", choices=["prepare", "find", "show", "locate", "add", "check", "finalize", "verify"])
     ap.add_argument("args", nargs="*")
     ap.add_argument("--input")
     ap.add_argument("--work")
@@ -153,8 +153,13 @@ def main(argv=None):
         return 0
     if a.cmd == "add":
         return _add(a)
+    if a.cmd == "verify":
+        print(json.dumps(finalize.guard(a.work, a.output), ensure_ascii=False, indent=1))
+        return 0
     if a.cmd in ("check", "finalize"):
         out = a.output if a.cmd == "finalize" else os.path.join(a.work, "check_preview")
+        if a.cmd == "finalize":
+            os.environ["NP_WORK_DIR_FOR_GUARD"] = a.work
         r = finalize.run(a.work, out, a.draft)
         rows = []
         for c in r["claims"]:
@@ -164,7 +169,11 @@ def main(argv=None):
         print(json.dumps({"run_status": r["run_status"], "status_reason": r["status_reason"], "claims": rows,
                           "answers": [(x["question_id"], x["status"]) for x in r["answers"]],
                           "trig_check": r["exports"].get("trig_check"),
-                          "written_to": out}, ensure_ascii=False, indent=1))
+                          "written_to": out,
+                          "next": ("DONE. Do not edit files in the output folder: the checked result is "
+                                   "guarded and a hand edit is reverted. To change content, use np.py add and "
+                                   "finalize again." if a.cmd == "finalize" else "fix, then finalize")},
+                         ensure_ascii=False, indent=1))
         return 0
 
 

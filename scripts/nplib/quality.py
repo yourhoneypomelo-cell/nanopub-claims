@@ -47,6 +47,9 @@ UP = ("increase", "increased", "higher", "elevat", "upregulat", "enhanc", "rise"
 DOWN = ("decrease", "decreased", "decline", "lower", "reduc", "downregulat", "loss", "drop", "fewer", "less")
 
 
+TABLE_ROW_RE = re.compile(r"(?:\b\d+(?:[.,]\d+)?[KkMm%]?\s+){4,}")
+
+
 def _contains_term(term, texts):
     if not term:
         return True
@@ -139,6 +142,12 @@ def check_claim(c, vocab, para_text_of):
         if neg_ev != neg_claim and c.get("claim_type") != "limitation":
             add("Q08_NEGATION_MISMATCH", {"evidence_negated": neg_ev, "claim_negated": neg_claim})
         ctx = spans + paras
+        # table rows carry no subject words: also read the table caption and neighbouring rows
+        context_of = getattr(para_text_of, "context", None)
+        if context_of:
+            for e in located:
+                if TABLE_ROW_RE.search(e.get("span") or "") or (e.get("kind") == "caption"):
+                    ctx += context_of(e.get("pid"))
         if not _contains_term(c.get("subject"), ctx):
             add("Q09_SUBJECT_NOT_IN_EVIDENCE", c.get("subject"))
         if not _contains_term(c.get("object"), ctx):

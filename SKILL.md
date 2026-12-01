@@ -68,6 +68,10 @@ python3 $S/np.py finalize
 Read its summary. If some claims are `not_supported`, fix them with one more `add`, or leave them: they
 are reported honestly as not supported. Then run `finalize` again and stop.
 
+**After finalize you are done.** Do not open, patch or rewrite anything in `/app/output`: finalize keeps a
+checked copy and `np.py verify` puts it back if `result.json` was edited. A warning such as
+`Q05_LOW_OVERLAP` is information for reviewers, not something you must make disappear.
+
 ## Item formats
 
 Claim (one claim per object):

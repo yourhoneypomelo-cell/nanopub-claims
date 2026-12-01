@@ -221,7 +221,7 @@ def run(work, output, draft_path=None):
         for k, c in enumerate(claims, 1):
             c["claim_id"] = "C%02d" % k
         change_log.append("duplicate claim ids in draft; renumbered C01..")
-    para_text = lambda pid: (index.get(pid) or {}).get("text")
+    para_text = index.text_fn()
     for c in claims:
         if quality.own_result_vs_citation(c):
             c["claim_type_given"] = c["claim_type"]
@@ -427,8 +427,45 @@ def write_all(result, vocab, output, created):
     w("claims.csv", export.csv_text(result))
     probs, triples = export.parse_check_trig(trig)
     result["exports"]["trig_check"] = {"problems": probs, "rdflib_triples": triples}
-    w("result.json", json.dumps(result, ensure_ascii=False, indent=2))
+    text = json.dumps(result, ensure_ascii=False, indent=2)
+    w("result.json", text)
     w("report.md", report(result))
+    # keep a checked copy outside the output dir so a hand edit of result.json can be detected and undone
+    work = os.environ.get("NP_WORK_DIR_FOR_GUARD")
+    if work:
+        import hashlib
+        with open(os.path.join(work, "result.checked.json"), "w", encoding="utf-8", newline="\n") as f:
+            f.write(text)
+        with open(os.path.join(work, "result.sha256"), "w") as f:
+            f.write(hashlib.sha256(text.encode("utf-8")).hexdigest())
+
+
+def guard(work, output):
+    """If result.json differs from the last checked one, restore it and say what was changed."""
+    import hashlib
+    chk, sha = os.path.join(work, "result.checked.json"), os.path.join(work, "result.sha256")
+    res = os.path.join(output, "result.json")
+    if not (os.path.isfile(chk) and os.path.isfile(sha)):
+        return {"status": "no checked result yet; run finalize"}
+    want = open(sha).read().strip()
+    try:
+        got = hashlib.sha256(open(res, "rb").read()).hexdigest()
+    except OSError:
+        got = None
+    if got == want:
+        return {"status": "ok", "result_json": "matches the checked version"}
+    changed = []
+    try:
+        a = json.load(open(chk, encoding="utf-8"))
+        b = json.load(open(res, encoding="utf-8"))
+        changed = sorted(k for k in set(a) | set(b) if a.get(k) != b.get(k))
+    except Exception:
+        changed = ["(result.json unreadable)"]
+    import shutil
+    shutil.copyfile(chk, res)
+    return {"status": "restored", "changed_fields_reverted": changed,
+            "note": "result.json had been edited after finalize; the checked version was put back. To change "
+                    "content, use np.py add and finalize."}
 
 
 def report(r):

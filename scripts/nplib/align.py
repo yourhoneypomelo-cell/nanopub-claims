@@ -41,6 +41,24 @@ class Index:
         i = self.by_pid.get(pid)
         return self.paras[i][0] if i is not None else None
 
+    def text_fn(self):
+        """Function pid -> paragraph text, with .context(pid) giving the table caption and nearby rows."""
+        def text(pid):
+            return (self.get(pid) or {}).get("text")
+
+        def context(pid):
+            i = self.by_pid.get(pid)
+            if i is None:
+                return []
+            out = []
+            for j in range(max(0, i - 12), min(len(self.paras), i + 4)):
+                p = self.paras[j][0]
+                if p["page"] == self.paras[i][0]["page"] or p["kind"] == "caption":
+                    out.append(p["text"])
+            return out
+        text.context = context
+        return text
+
     def neighbours(self, pid, k=1):
         i = self.by_pid.get(pid)
         if i is None:
