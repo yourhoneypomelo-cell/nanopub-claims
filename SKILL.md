@@ -42,6 +42,11 @@ which paragraph, which questions). Then read the file that fits the task:
 | Task asks to | Read | Then write |
 | --- | --- | --- |
 | split conclusions / extract assertions / build nanopubs | `/app/work/sections.md` (every section with its paragraph ids), then the in-scope paragraphs with `np.py show <pid>` | `claims` |
+
+**The case's language is the output language.** If `task.md` or the paper is in Chinese, every `statement`,
+`subject`, `object`, `qualifiers` value and `answer` must be written in Chinese, quoting the Chinese source
+verbatim (clause references do this automatically). English statements about a Chinese paper are a defect,
+even when they are correct. The same holds for any other non-English paper: use the paper's language.
 | answer questions | `/app/work/items.md` (each question with its likely evidence paragraphs) | `answers` (+ `claims` for the facts) |
 | verify given assertions | `/app/work/items.md` | `answers`, one verdict per assertion |
 
