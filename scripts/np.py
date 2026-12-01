@@ -346,7 +346,8 @@ def main(argv=None):
                                       for s in pack["sources"]],
                           "contract_fields": [f["name"] for f in pack["contract_fields"]],
                           "problems": pack["problems"], "candidates": len(cands),
-                          "read_next": [os.path.join(a.work, "paragraphs.md"), os.path.join(a.work, "candidates.md")]},
+                          "next": "read %s (it has the metadata, contract, items and steps); do not read task.md "
+                                  "or case.json" % os.path.join(a.work, "hints.md")},
                          ensure_ascii=False, indent=2))
         return 0
     if a.cmd in ("find", "show", "locate"):
