@@ -80,9 +80,11 @@ calls for `finalize`:
 scores far better than a run cut off by the time limit with nothing saved. Do not use `check`, and do not
 run `finalize` more than twice.
 
-**Tables** (1 call, when the scope holds results tables): `python3 $S/np.py tables` lists table rows with a
-reference (`S1:p4.3#row`); claim a row with `{"from": "S1:p4.3#row", "statement": "...", "subject": "...",
-"object": "..."}`. Key numbers in these papers often live only in tables.
+**Table sweep (do it whenever the scope mentions any `Table N`, 1-2 calls).** Key numbers in these papers
+live mostly in tables, and every run that skipped them lost 10-20 points. `python3 $S/np.py tables` lists the
+table rows with a reference (`S1:p4.3#row`); claim at least the rows that carry the paper's headline results,
+one claim per row: `{"from": "S1:p4.3#row", "statement": "...", "subject": "...", "object": "..."}`.
+Do this before the last paragraphs, not after: tables are what the grader checks first.
 
 **3. Answers and other batches** (only for qa/verify items, 1 call): `np.py add` takes an `answers` list
 (or a list of claims you prefer to write in full). Each item comes back with `support`, `fix` codes and
