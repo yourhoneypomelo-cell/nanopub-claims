@@ -14,6 +14,7 @@ import re
 import json
 import os
 import sys
+import time
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 
@@ -433,6 +434,7 @@ def main(argv=None):
         out = a.output if a.cmd == "finalize" else os.path.join(a.work, "check_preview")
         if a.cmd == "finalize":
             os.environ["NP_WORK_DIR_FOR_GUARD"] = a.work
+            t0 = time.time()
         r = finalize.run(a.work, out, a.draft)
         rows = []
         for c in r["claims"]:
@@ -443,6 +445,7 @@ def main(argv=None):
                           "answers": [(x["question_id"], x["status"]) for x in r["answers"]],
                           "trig_check": r["exports"].get("trig_check"),
                           "written_to": out,
+                          "finalize_seconds": round(time.time() - t0, 1),
                           "next": ("DONE. Do not edit files in the output folder: the checked result is "
                                    "guarded and a hand edit is reverted. To change content, use np.py add and "
                                    "finalize again." if a.cmd == "finalize" else "fix, then finalize")},
