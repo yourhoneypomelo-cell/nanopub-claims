@@ -137,7 +137,9 @@ def guess(doc, case=None, case_entry=None):
     front = [p for p in paras if p["page"] <= 2][:60]
     first_page = [p for p in paras if p["page"] == 1]
     # 2) identifiers in the text of the first pages
-    for p in front + paras[-40:]:
+    stamps = [{"pid": "%s:p%d.stamp" % (doc.get("source_id", "S1"), st["page"]), "page": st["page"], "kind": "body",
+               "text": st["text"]} for st in (meta.get("side_stamps") or [])]
+    for p in stamps + front + paras[-40:]:
         t = re.sub(r"(10\.\d{4,9}/\S*?[./-])\s+(?=[a-z0-9])", lambda g: g.group(1), tn.clean(p["text"]))
         m = DOI_RE.search(t)
         if m and p["kind"] != "reference" and (p["page"] <= 2 or not re.search(r"\(\d{4}\)|et al", t)):
@@ -147,9 +149,13 @@ def guess(doc, case=None, case_entry=None):
             _set(rec, "arxiv_id", m.group(1), p["pid"], "high")
             if m.group(m.lastindex) and m.group(m.lastindex).lower().startswith("v"):
                 _set(rec, "version", "arXiv " + m.group(m.lastindex), p["pid"], "high")
+            if re.match(r"\d{4}\.", m.group(1)):
+                yy = int(m.group(1)[:2])
+                _set(rec, "year", 2000 + yy, p["pid"] + " (arXiv id %s: first submitted 20%02d)" % (m.group(1), yy),
+                     "medium")
             ym = re.search(r"\b\d{1,2} [A-Z][a-z]{2} ((19|20)\d{2})\b", t)
             if ym:
-                _set(rec, "year", int(ym.group(1)), p["pid"] + " (arXiv stamp date)", "medium")
+                rec["_version_date"] = ym.group(0)
         m = PMID_RE.search(t)
         if m and p["page"] <= 2:
             _set(rec, "pmid", m.group(1), p["pid"], "high")
@@ -159,16 +165,71 @@ def guess(doc, case=None, case_entry=None):
         m = re.search(r"https?://[^\s]+", t)
         if m and p["page"] == 1 and "doi.org" in m.group(0):
             _set(rec, "url", m.group(0).rstrip(".,)"), p["pid"], "high")
-    # 3) embedded PDF metadata
+    # 3) "Citation:" line (PLOS, eLife, many OA journals): authors (year) title. venue
+    for p in front:
+        t = tn.collapse(p["text"])
+        m = re.search(r"(?:citation|cite this article|cite as):\s*(.+?)\s*\(((?:19|20)\d{2})\)\.?\s*(.+?)\.\s+"
+                      r"([A-Z][A-Za-z .&]{2,60}?)\s+\d", t, re.I)
+        if m:
+            _set(rec, "year", int(m.group(2)), p["pid"] + " (citation line)", "high")
+            _set(rec, "venue", m.group(4).strip(), p["pid"] + " (citation line)", "high")
+            rec.setdefault("_citation_title", m.group(3))
+            rec.setdefault("_citation_authors", m.group(1))
+            break
+    # 4) page-1 typography: the title is the block with the largest font; authors sit between it and the abstract
+    fp = [p for p in first_page if p.get("max_size")]
+    if fp:
+        cands = [p for p in fp[:25] if 2 <= tn.word_count(p["text"]) <= 40
+                 and not re.search(r"(arxiv:|journal|vol\.|issn|doi\.org|open access|received|copyright|"
+                                   r"preprint|proceedings|http|provided proper attribution|licen[cs]e)",
+                                   p["text"], re.I)]
+        if cands:
+            top = max(cands, key=lambda p: (p["max_size"], -fp.index(p)))
+            body_sizes = [p.get("size") for p in fp if p.get("size")]
+            common = max(set(body_sizes), key=body_sizes.count) if body_sizes else 0
+            if top["max_size"] >= common + 1.5:
+                t = re.sub(r"^(research article|original article|article|letter|review|essay)\s+", "",
+                           tn.collapse(top["text"]), flags=re.I)
+                t = re.sub(r"([A-Za-z])- (?=[A-Za-z])", lambda g: g.group(1), t)
+                _set(rec, "title", t, top["pid"] + " (largest font on page 1)", "high")
+                i0 = first_page.index(top)
+                names = []
+                for p in first_page[i0 + 1: i0 + 16]:
+                    if p["kind"] == "heading" or re.match(r"^\s*(abstract|summary|keywords|introduction|"
+                                                          r"摘要)\b", p["text"], re.I):
+                        break
+                    if p.get("max_size") and p["max_size"] >= top["max_size"] - 0.1:
+                        continue
+                    first_line = tn.collapse(p["text"].split("\n")[0] if "\n" in p["text"] else p["text"])
+                    got = _clean_author_line(first_line)
+                    if got:
+                        names += [n for n in got if n not in names]
+                    elif names and tn.word_count(p["text"]) > 25:
+                        break
+                if names:
+                    _set(rec, "authors", names, "%s..%s (blocks after title)" % (top["pid"], first_page[
+                        min(len(first_page) - 1, i0 + 1)]["pid"]), "medium")
+    if rec.get("_citation_authors") and not rec["authors"]["value"]:
+        au = [a.strip() for a in re.split(r",\s*", rec["_citation_authors"]) if a.strip() and a.strip() != "et al."]
+        _set(rec, "authors", au, "citation line (abbreviated names)", "medium")
+    if rec.get("_citation_title") and not rec["title"]["value"]:
+        _set(rec, "title", rec["_citation_title"], "citation line", "medium")
+    if rec.get("_version_date") and rec["version"]["value"]:
+        rec["version"]["value"] += " (" + rec["_version_date"] + ")"
+    rec.pop("_version_date", None)
+    rec.pop("_citation_title", None)
+    rec.pop("_citation_authors", None)
+    # 5) embedded PDF metadata, only if it looks like a real title / real person names
     mt = re.sub(r"#_#x([0-9A-Fa-f]{4});?", lambda m: chr(int(m.group(1), 16)), (meta.get("title") or "").strip())
-    if mt and len(mt) > 10 and not re.search(r"(untitled|microsoft word|\.docx?$|\.pdf$|^doi)", mt, re.I):
+    if mt and len(mt) > 10 and " " in mt and not re.search(
+            r"(untitled|microsoft word|\.(docx?|pdf|indd|qxd|tex|dvi|ps)$|^doi|^\S+_\S+$)", mt, re.I):
         _set(rec, "title", tn.collapse(mt), "pdf_metadata", "medium")
     ma = re.sub(r"#_#x([0-9A-Fa-f]{4});?", lambda m: chr(int(m.group(1), 16)), (meta.get("author") or "").strip())
     ma = re.sub(r"&#x([0-9A-Fa-f]+);", lambda m: chr(int(m.group(1), 16)), ma)
-    if ma and len(ma) > 3:
+    if ma and len(ma) > 3 and re.search(r"[A-Za-z]+\s+[A-Za-z]", ma) and not re.search(r"\d", ma):
         _set(rec, "authors", [a for a in _norm_authors(ma) if len(a) > 1], "pdf_metadata", "medium")
-    # 4) first-page heuristics: title is the first long non-banner line, authors follow it
-    if first_page:
+    # 6) older first-page heuristic for non-PDF material: first long non-banner line, authors follow it
+    if first_page and not fp:
         cands = [p for p in first_page[:8] if p["kind"] in ("body", "heading", "fragment")
                  and 4 <= tn.word_count(p["text"]) <= 40
                  and not re.search(r"(arxiv|journal|vol\.|issn|doi|open access|research article|received|"

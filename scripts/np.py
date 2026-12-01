@@ -35,9 +35,70 @@ def _index(work):
     return align.Index(docs)
 
 
+def _add(a):
+    """Save one batch (JSON object/list from a file or stdin) as the next draft_NN.json and check it at once."""
+    from nplib import draftio
+    src = a.args[0] if a.args else "-"
+    raw = sys.stdin.read() if src == "-" else open(src, encoding="utf-8-sig").read()
+    try:
+        data = draftio._loose_json(raw)
+    except Exception as e:
+        print(json.dumps({"saved": False, "error": "batch is not valid JSON: %s" % e,
+                          "hint": "send an object {\"claims\": [...]} or a list of claims"}))
+        return 2
+    os.makedirs(a.work, exist_ok=True)
+    existing = draftio.load(a.work)[0]["claims"]
+    used = {str(c.get("claim_id")) for c in existing if c.get("claim_id")}
+    k = len(existing)
+    for row in (data.get("claims", []) if isinstance(data, dict) else data):
+        if isinstance(row, dict) and not row.get("claim_id") and "statement" in row:
+            k += 1
+            while "C%02d" % k in used:
+                k += 1
+            row["claim_id"] = "C%02d" % k
+            used.add(row["claim_id"])
+    n = len(draftio.parts(a.work)) + 1
+    path = os.path.join(a.work, "draft_%02d.json" % n)
+    while os.path.exists(path):
+        n += 1
+        path = os.path.join(a.work, "draft_%02d.json" % n)
+    with open(path, "w", encoding="utf-8") as f:
+        json.dump(data, f, ensure_ascii=False, indent=1)
+    idx = _index(a.work)
+    from nplib import finalize as fz, quality
+    vocab = fz.load_vocab()
+    rows = data.get("claims", []) if isinstance(data, dict) else [r for r in data if isinstance(r, dict)]
+    answers = data.get("answers", []) if isinstance(data, dict) else []
+    report = []
+    for i, raw_c in enumerate(rows, 1):
+        c = fz.normalise_claim(raw_c, i, vocab)
+        fz.bind_evidence(c, idx, vocab)
+        c["quality_issues"] = quality.check_claim(c, vocab, lambda pid: (idx.get(pid) or {}).get("text"))
+        c["support_status"] = quality.support_status(c)
+        report.append({"claim_id": c["claim_id"], "statement": c["statement"][:70], "support": c["support_status"],
+                       "evidence": [(e["match"], e.get("pid")) for e in c["evidence"]],
+                       "fix": [i["code"] for i in c["quality_issues"] if i["severity"] == "error"]})
+    for ans in answers:
+        ev = ans.get("evidence") or []
+        ev = ev if isinstance(ev, list) else [ev]
+        locs = []
+        for e in ev:
+            q = e.get("quote") if isinstance(e, dict) else e
+            locs.append(idx.locate(q or "")["match"])
+        report.append({"answer": ans.get("question_id") or ans.get("id"), "status": ans.get("status"),
+                       "evidence": locs})
+    total = len(fz.draftio.load(a.work)[0]["claims"])
+    print(json.dumps({"saved": os.path.basename(path), "claims_in_batch": len(rows), "answers_in_batch": len(answers),
+                      "claims_so_far": total, "check": report,
+                      "next": "to fix a claim, add it again with the same claim_id (it replaces the old one); "
+                              "to drop one, add {'remove': ['C05']}; then continue or run finalize"},
+                     ensure_ascii=False, indent=1))
+    return 0
+
+
 def main(argv=None):
     ap = argparse.ArgumentParser(description="nanopub-claims")
-    ap.add_argument("cmd", choices=["prepare", "find", "show", "locate", "check", "finalize"])
+    ap.add_argument("cmd", choices=["prepare", "find", "show", "locate", "add", "check", "finalize"])
     ap.add_argument("args", nargs="*")
     ap.add_argument("--input")
     ap.add_argument("--work")
@@ -75,6 +136,8 @@ def main(argv=None):
         else:
             print(json.dumps(idx.locate(q), ensure_ascii=False, indent=2))
         return 0
+    if a.cmd == "add":
+        return _add(a)
     if a.cmd in ("check", "finalize"):
         out = a.output if a.cmd == "finalize" else os.path.join(a.work, "check_preview")
         r = finalize.run(a.work, out, a.draft)

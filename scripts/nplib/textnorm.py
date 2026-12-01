@@ -30,16 +30,44 @@ NEGATIONS = ["not", "no", "never", "neither", "nor", "without", "none", "fail", 
 NUM_RE = re.compile(r"(?<![a-z])[-+]?\d+(?:[.,]\d+)*")
 
 
+_COMBINING_GAP = re.compile("([A-Za-z])\s+([̀-ͯ])")
+_SPACING_DIACRITIC = re.compile("([A-Za-z])\s*([¨´ˆ˜¸ˇ˘])\s*")
+_SPACING_TO_COMBINING = {"¨": "̈", "´": "́", "ˆ": "̂", "˜": "̃",
+                         "¸": "̧", "ˇ": "̌", "˘": "̆"}
+
+
 def clean(s):
     """Unicode-normalise and unify quotes/dashes; keeps case and spacing."""
     if not s:
         return ""
+    s = _COMBINING_GAP.sub(lambda m: m.group(1) + m.group(2), s)
+    s = _SPACING_DIACRITIC.sub(lambda m: m.group(1) + _SPACING_TO_COMBINING[m.group(2)], s)
+    s = unicodedata.normalize("NFC", s)
     s = unicodedata.normalize("NFKC", s)
     return "".join(_PUNCT_MAP.get(c, c) for c in s)
 
 
 def collapse(s):
     return re.sub(r"\s+", " ", clean(s)).strip()
+
+
+_LIG_WORDS = re.compile(r"\b([A-Za-z]*?(?:ffi|ffl|fi|fl|ff)) ([a-z]+)\b")
+
+
+def fix_ligature_splits(text):
+    """Rejoin words that PDF extraction broke after a ligature: ``fi ndings`` -> ``findings``.
+
+    Joined only when the left part ends in fi/fl/ff and the left part alone is not a common word
+    (``if``, ``of`` cannot match since they do not end in a ligature pair except ``off``).
+    """
+    keep_left = {"off", "staff", "stuff", "cliff", "chef", "if"}
+
+    def rep(m):
+        left, right = m.group(1), m.group(2)
+        if left.lower() in keep_left or len(right) < 2:
+            return m.group(0)
+        return left + right
+    return _LIG_WORDS.sub(rep, text)
 
 
 def dehyphenate(text):

@@ -95,7 +95,8 @@ def find_materials(case, input_dir, case_path):
     for ptr, val in _walk(case):
         key = re.split(r"[/\[]", ptr.strip("/"))[-1].lower() if ptr else ""
         if isinstance(val, str) and ((len(val) >= 60 and key in INLINE_KEYS) or len(val) >= 1500):
-            if not re.search(r"(instruction|requirement|rubric|contract|task|prompt|question)", ptr, re.I):
+            if not re.search(r"(instruction|requirement|rubric|contract|task|prompt|question|assertion|claim|"
+                             r"statement|hypothes|verif|check|answer|query|item)", ptr, re.I):
                 found.append({"kind": "inline", "text": val, "case_pointer": ptr})
     # every other file in the input tree
     for root, dirs, files in os.walk(input_dir):
@@ -213,3 +214,40 @@ def item_keys(items):
                 keys.append(x.get("name") or x.get("field"))
         return keys
     return []
+
+
+ITEM_KEYS = re.compile(r"(question|queries|query|assertions?|claims?|statements?|hypothes|to_check|to_verify|"
+                       r"verify|checks?|items|problems|prompts)", re.I)
+
+
+def task_items(case):
+    """Questions / assertions-to-verify the case lists, as [{item_id, kind, text, raw}] (kind: question|assertion)."""
+    out = []
+    if not isinstance(case, dict):
+        return out
+
+    def visit(obj, key, depth):
+        if depth > 4:
+            return
+        if isinstance(obj, dict):
+            for k, v in obj.items():
+                if k in ("output_contract", "outputContract", "output_schema"):
+                    continue
+                visit(v, k, depth + 1)
+        elif isinstance(obj, list) and key and ITEM_KEYS.search(key):
+            kind = "question" if re.search(r"(question|quer|prompt|problem)", key, re.I) else "assertion"
+            for i, it in enumerate(obj, 1):
+                if isinstance(it, str):
+                    text, iid = it, None
+                elif isinstance(it, dict):
+                    text = next((it[k] for k in ("question", "text", "assertion", "claim", "statement", "query",
+                                                 "content", "prompt") if isinstance(it.get(k), str)), None)
+                    iid = it.get("id") or it.get("question_id") or it.get("assertion_id") or it.get("claim_id")
+                else:
+                    continue
+                if text:
+                    k2 = kind if not (isinstance(text, str) and text.rstrip().endswith("?")) else "question"
+                    out.append({"item_id": str(iid or ("%s%d" % ("Q" if k2 == "question" else "A", i))),
+                                "kind": k2, "text": text, "raw": it, "case_key": key})
+    visit(case, None, 0)
+    return out

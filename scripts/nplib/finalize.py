@@ -9,7 +9,7 @@ import json
 import os
 import re
 
-from . import align, caseio, export, quality, textnorm as tn
+from . import align, caseio, draftio, export, quality, shape, snapshot, textnorm as tn
 
 HERE = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 
@@ -162,14 +162,15 @@ def run(work, output, draft_path=None):
         with open(os.path.join(work, "doc_%s.json" % s["source_id"]), encoding="utf-8") as f:
             docs.append(json.load(f))
     index = align.Index(docs)
-    draft_path = draft_path or os.path.join(work, "draft.json")
-    change_log, draft = [], {}
-    if os.path.isfile(draft_path):
-        with open(draft_path, encoding="utf-8-sig") as f:
-            draft = json.load(f)
+    change_log = []
+    draft, part_files, draft_problems = draftio.load(work, draft_path)
+    if not part_files:
+        change_log.append("no draft file found (draft.json or draft_*.json); result contains no claims")
     else:
-        change_log.append("no draft.json found; result contains no claims")
-    raw_claims = draft.get("claims") if isinstance(draft, dict) else draft
+        change_log.append("draft read from: %s" % ", ".join(part_files))
+    for p in draft_problems:
+        change_log.append(p)
+    raw_claims = draft.get("claims")
     claims = []
     for i, raw in enumerate(raw_claims or [], 1):
         if not isinstance(raw, dict):
@@ -205,24 +206,76 @@ def run(work, output, draft_path=None):
         rel = vocab["relation_types"].get(c["relation"]) or {}
         c["relation_iri"] = rel.get("iri")
         c["triple"] = [c["subject"], c["relation"], c["object"]]
-    # answers to explicit questions, if the draft has them
-    answers = []
+    # answers to explicit questions / verdicts on given assertions
+    items = pack.get("task_items") or []
+    item_ids = {it["item_id"] for it in items}
+    by_text = {tn.compact(it["text"]): it for it in items}
+    answers, used = [], set()
+    status_keys = list(vocab["support_status"].keys())
     for i, a in enumerate(draft.get("answers") or [] if isinstance(draft, dict) else [], 1):
         if not isinstance(a, dict):
             continue
-        ans = {"question_id": str(a.get("question_id") or a.get("id") or "A%02d" % i),
-               "question": a.get("question"), "answer": a.get("answer"),
-               "status": _norm_enum(a.get("status"), list(vocab["support_status"].keys()), "supported"),
-               "claim_ids": _as_list(a.get("claim_ids"))}
-        tmp = {"claim_id": ans["question_id"], "evidence_raw": _as_list(a.get("evidence"))}
+        qid = str(a.get("question_id") or a.get("item_id") or a.get("id") or "")
+        q = a.get("question") or a.get("assertion") or a.get("text")
+        item = None
+        if qid in item_ids:
+            item = next(it for it in items if it["item_id"] == qid)
+        elif q and tn.compact(q) in by_text:
+            item = by_text[tn.compact(q)]
+        elif q and items:
+            qt = set(tn.tokens(q))
+            best = max(items, key=lambda it: len(qt & set(tn.tokens(it["text"]))) / max(1, len(qt | set(
+                tn.tokens(it["text"])))))
+            if len(qt & set(tn.tokens(best["text"]))) / max(1, len(qt | set(tn.tokens(best["text"])))) > 0.6:
+                item = best
+        if item is not None and item["item_id"] in used:
+            item = None
+        if item is not None:
+            if qid and qid != item["item_id"]:
+                change_log.append("answer id %s mapped to case item %s" % (qid, item["item_id"]))
+            qid, q = item["item_id"], item["text"]
+            used.add(qid)
+        qid = qid or "A%02d" % i
+        verdict = a.get("verdict") or (a.get("answer") if str(a.get("answer") or "").strip().lower() in status_keys
+                                       else None)
+        status = _norm_enum(a.get("status") or verdict, status_keys, "supported")
+        ans = {"question_id": qid, "kind": item["kind"] if item else ("assertion" if verdict else "question"),
+               "question": q, "answer": a.get("answer"), "status": status, "claim_ids": _as_list(a.get("claim_ids"))}
+        if verdict:
+            ans["verdict"] = _norm_enum(verdict, status_keys, status)
+        if a.get("reasoning") or a.get("explanation"):
+            ans["reasoning"] = a.get("reasoning") or a.get("explanation")
+        tmp = {"claim_id": qid, "evidence_raw": _as_list(a.get("evidence"))}
         bind_evidence(tmp, index, vocab)
         ans["evidence"] = tmp["evidence"]
         located = [e for e in ans["evidence"] if e["match"] in ("exact", "fuzzy")]
-        if ans["status"] == "supported" and not located and not ans["claim_ids"]:
+        linked = [c for c in claims if c["claim_id"] in ans["claim_ids"] and c.get("support_status") in (
+            "supported", "partially_supported")]
+        if status in ("supported", "partially_supported", "contradicted") and not located and not linked:
             ans["status"] = "cannot_determine"
-            ans["status_note"] = "answer had no locatable evidence; downgraded from supported"
-            change_log.append("%s downgraded: no locatable evidence" % ans["question_id"])
+            if "verdict" in ans:
+                ans["verdict"] = "cannot_determine"
+            ans["status_note"] = "no evidence quote could be found in the source; downgraded from %s" % status
+            change_log.append("%s downgraded from %s: no locatable evidence" % (qid, status))
+        atext = re.sub(r"(section|sec\.|table|fig(ure)?\.?|eq(uation)?\.?|page|p\.|ref\.?|appendix|row|"
+                       r"column|表|图|第)\s*[A-Z]?\d+(\.\d+)*", " ", str(ans.get("answer") or ""), flags=re.I)
+        atext = re.sub(r"(x|×|\*)\s*10\s*\^?\s*-?\d+|10\^-?\d+|\be-?\d+\b", " ", atext)
+        nums = [x for x in tn.numbers(atext) if not x.startswith("0") or "." in x]
+        ev_nums = set(tn.numbers(" ".join((e.get("span") or "") + " " + (index.get(e.get("pid")) or {}).get(
+            "text", "") for e in located)))
+        miss = [x for x in nums if x not in ev_nums and x not in str(q or "")]
+        if located and miss:
+            ans["number_check"] = {"numbers_not_in_evidence": miss}
+            change_log.append("%s: answer numbers %s not found in its evidence paragraphs" % (qid, miss))
         answers.append(ans)
+    for it in items:
+        if it["item_id"] not in used and it["item_id"] not in [x["question_id"] for x in answers]:
+            answers.append({"question_id": it["item_id"], "kind": it["kind"], "question": it["text"], "answer": None,
+                            "status": "cannot_determine", "claim_ids": [], "evidence": [],
+                            "status_note": "the draft gave no answer for this case item"})
+            change_log.append("%s: no answer in draft; recorded as cannot_determine" % it["item_id"])
+    order = {it["item_id"]: k for k, it in enumerate(items)}
+    answers.sort(key=lambda x: order.get(x["question_id"], 10 ** 6))
     n = len(claims)
     by_status = {}
     for c in claims:
@@ -242,10 +295,22 @@ def run(work, output, draft_path=None):
         if a["status"] in ("not_reported", "cannot_determine"):
             uncertainties.append("%s %s: %s" % (a["question_id"], a["status"], (a.get("question") or "")[:120]))
     supported = by_status.get("supported", 0) + by_status.get("partially_supported", 0)
+    unanswered = [a["question_id"] for a in answers if a["status"] == "cannot_determine"]
     if not pack["sources"] or all(s["paragraph_count"] == 0 for s in pack["sources"]):
         run_status, reason = "cannot_determine", "no readable source text: " + "; ".join(problems)
+    elif items and n == 0:
+        if unanswered:
+            run_status = "partial"
+            reason = "%d of %d case items decided; undecided: %s" % (len(answers) - len(unanswered), len(items),
+                                                                    ", ".join(unanswered))
+        else:
+            run_status = "success" if not problems else "partial"
+            reason = "all %d case items answered with located evidence or marked not_reported" % len(items)
     elif n == 0:
         run_status, reason = "partial", "no claims were extracted"
+    elif unanswered:
+        run_status = "partial"
+        reason = "%d claims; case items without a decided answer: %s" % (n, ", ".join(unanswered))
     elif supported == n and not problems:
         run_status, reason = "success", "%d claims, all with located evidence" % n
     else:
@@ -276,16 +341,36 @@ def run(work, output, draft_path=None):
         "generated_at": created,
         "skill": {"name": "nanopub-claims", "version": "1.0.0", "vocab_version": vocab["version"]},
     }
-    for fdef in pack.get("contract_fields") or []:
-        name = fdef["name"]
-        if name in result and result[name] not in (None, [], {}):
-            continue
-        v = _contract_value(name, fdef.get("description"), result, fdef.get("items"))
-        if isinstance(draft, dict) and name in draft and v in (None, [], {}):
-            v = draft[name]
-        result[name] = v
-        if v is None:
-            result["uncertainties"].append("contract field '%s' has no value: not produced by this run" % name)
+    try:
+        shots, why = snapshot.render(claims + answers, pack["sources"], output)
+    except Exception as e:  # screenshots are a convenience; never fail the run for them
+        shots, why = [], "screenshot error: %s" % str(e)[:200]
+    result["exports"]["evidence_screenshots"] = {"count": len(shots), "dir": "evidence/" if shots else None,
+                                                 "note": why}
+    contract = pack.get("contract_raw")
+    if contract is None and pack.get("contract_fields"):
+        contract = [f["name"] for f in pack["contract_fields"]]
+    if contract:
+        np_ids = {c["claim_id"]: export.np_id(result["case_id"], c) for c in claims
+                  if c.get("support_status") in ("supported", "partially_supported")}
+        try:
+            filled, missing = shape.fill(contract, result, np_ids)
+        except Exception as e:  # fall back to the flat mapping rather than fail the run
+            filled, missing = {}, []
+            change_log.append("contract shaping failed (%s); flat mapping used" % str(e)[:160])
+            for fdef in pack.get("contract_fields") or []:
+                filled[fdef["name"]] = _contract_value(fdef["name"], fdef.get("description"), result, fdef.get("items"))
+        for name, v in filled.items():
+            if name in result and result[name] not in (None, [], {}) and name in (
+                    "case_id", "claims", "answers", "sources", "uncertainties", "limitations", "change_log"):
+                continue
+            if v in (None, [], {}) and isinstance(draft, dict) and draft.get(name) not in (None, [], {}):
+                v = draft[name]
+                change_log.append("contract field '%s' taken from the draft as written" % name)
+            result[name] = v
+        for m in missing:
+            result["uncertainties"].append("contract field '%s' has no value in this run" % m)
+        result["contract_check"] = {"fields": list(filled.keys()), "unfilled_paths": missing}
     write_all(result, vocab, output, created)
     return result
 

@@ -42,20 +42,113 @@ def _run(cmd, timeout=120):
 
 # ---------------------------------------------------------------- PDF backends
 
+def _column_order(blocks, page_width):
+    """Reading order for 1-3 column pages: full-width blocks cut the page into bands;
+    inside a band, columns (clustered by x0) are read left to right, each top to bottom."""
+    if not blocks:
+        return blocks
+    # only reorder when long text blocks really sit in separate columns; otherwise top-to-bottom
+    longs = [b for b in blocks if len(b["text"]) > 200]
+    narrow = [b for b in longs if (b["bbox"][2] - b["bbox"][0]) < page_width * 0.45]
+    if len(narrow) < 2 or len(narrow) < 0.5 * len(longs):
+        return sorted(blocks, key=lambda b: (round(b["bbox"][1] / 3), b["bbox"][0]))
+    mid_tol = page_width * 0.08
+    full = lambda b: (b["bbox"][2] - b["bbox"][0]) > page_width * 0.55
+    ordered, band = [], []
+
+    def flush():
+        if not band:
+            return
+        xs = sorted(b["bbox"][0] for b in band)
+        cols, cur = [], [xs[0]]
+        for x in xs[1:]:
+            if x - cur[-1] > mid_tol:
+                cols.append(cur); cur = [x]
+            else:
+                cur.append(x)
+        cols.append(cur)
+        starts = [min(c) for c in cols]
+
+        def col_of(b):
+            return max(i for i, s in enumerate(starts) if b["bbox"][0] >= s - mid_tol / 2) if any(
+                b["bbox"][0] >= s - mid_tol / 2 for s in starts) else 0
+        ordered.extend(sorted(band, key=lambda b: (col_of(b), b["bbox"][1], b["bbox"][0])))
+        band.clear()
+
+    for b in sorted(blocks, key=lambda b: (b["bbox"][1], b["bbox"][0])):
+        if full(b):
+            flush()
+            ordered.append(b)
+        else:
+            band.append(b)
+    flush()
+    return ordered
+
+
 def _pdf_pages_fitz(path):
     import fitz  # PyMuPDF
     doc = fitz.open(path)
     pages, meta = [], dict(doc.metadata or {})
+    side_stamps = []
     for pno, page in enumerate(doc, 1):
+        figure_rects = []
+        try:
+            figure_rects = [r for r in page.get_image_rects_all() if r.width * r.height > 2000] \
+                if hasattr(page, "get_image_rects_all") else []
+        except Exception:
+            figure_rects = []
+        if not figure_rects:
+            try:
+                for img in page.get_images(full=True):
+                    for r in page.get_image_rects(img[0]):
+                        if r.width * r.height > 2000:
+                            figure_rects.append(r)
+            except Exception:
+                pass
         blocks = []
-        for b in page.get_text("blocks", sort=True):
-            if len(b) >= 7 and b[6] != 0:  # image block
+        d = page.get_text("dict")
+        for b in d.get("blocks", []):
+            if b.get("type") != 0:
                 continue
-            t = b[4]
-            if t and t.strip():
-                blocks.append({"text": t, "bbox": [round(x, 1) for x in b[:4]]})
-        pages.append({"page": pno, "blocks": blocks, "height": page.rect.height})
+            lines, sizes, rotated = [], [], False
+            for ln in b.get("lines", []):
+                if abs(ln.get("dir", (1, 0))[0]) < 0.9:
+                    rotated = True
+                    continue
+                parts = []
+                for sp in ln.get("spans", []):
+                    if sp.get("text"):
+                        parts.append(sp["text"])
+                        if sp["text"].strip():
+                            sizes.append((round(sp.get("size", 0), 1), len(sp["text"].strip()),
+                                          bool(sp.get("flags", 0) & 1)))
+                lines.append("".join(parts))
+            text = "\n".join(lines)
+            if rotated and not text.strip():
+                rt = " ".join(sp.get("text", "") for ln in b.get("lines", []) for sp in ln.get("spans", []))
+                if rt.strip() and len(rt.strip()) > 12:
+                    side_stamps.append({"page": pno, "text": rt.strip()})
+                continue
+            if not text.strip():
+                continue
+            bbox = fitz.Rect(b["bbox"])
+            if figure_rects and any(fr.contains(bbox) or (fr & bbox).get_area() > 0.8 * bbox.get_area()
+                                    for fr in figure_rects):
+                continue
+            main = [s for s in sizes if not s[2]] or sizes
+            size = max(main, key=lambda s: s[1])[0] if main else 0
+            blocks.append({"text": text, "bbox": [round(x, 1) for x in b["bbox"]], "size": size,
+                           "max_size": max((s[0] for s in sizes), default=0)})
+        # many tiny blocks clustered together are figure labels (axis ticks, token grids)
+        tiny = [bl for bl in blocks if len(bl["text"].split()) <= 2 and len(bl["text"]) < 25]
+        if len(tiny) >= 25 and len(tiny) > 0.6 * len(blocks):
+            blocks = [bl for bl in blocks if bl not in tiny]
+            meta.setdefault("figure_label_pages", []).append(pno)
+        blocks = _column_order(blocks, page.rect.width)
+        pages.append({"page": pno, "blocks": blocks, "height": page.rect.height, "width": page.rect.width})
     meta["page_count"] = len(doc)
+    if side_stamps:
+        meta["side_stamps"] = side_stamps[:5]
     return pages, meta, "pymupdf"
 
 
@@ -179,22 +272,64 @@ def _strip_running(pages):
 
 
 def _merge_blocks(blocks):
-    """Merge a block into the previous one when the previous clearly did not end a paragraph."""
+    """Merge a block into the previous one when the previous clearly did not end a paragraph.
+    Captions in between are skipped over (a paragraph may continue after a figure), and a one-letter
+    drop cap is glued to the word it starts."""
     out = []
     for b in blocks:
         t = tn.dehyphenate(b["text"])
         if not t:
             continue
+        if out and re.fullmatch(r"[A-Z]", out[-1]["text"]) and t[:1].islower():
+            out[-1]["text"] = out[-1]["text"] + t
+            out[-1]["drop_cap"] = True
+            continue
+        if out and t[:1].islower() and CAPTION_RE.match(out[-1]["text"]):
+            body = next((o for o in reversed(out[:-1]) if not CAPTION_RE.match(o["text"]) and len(o["text"]) > 25
+                         and not o["text"].rstrip().endswith((".", "?", "!", ":", ";"))), None)
+            if body is not None:
+                body["text"] = (body["text"][:-1] if body["text"].endswith("-") else body["text"] + " ") + t
+                continue
         if out:
             prev = out[-1]["text"]
             cont = (not prev.endswith((".", "?", "!", ":", "。", "；", ";")) and t[:1].islower()
-                    and not CAPTION_RE.match(t) and len(prev) > 40)
+                    and not CAPTION_RE.match(t) and not CAPTION_RE.match(prev) and len(prev) > 25)
             if cont:
                 out[-1]["text"] = (prev[:-1] if prev.endswith("-") else prev + " ") + t
                 continue
         nb = dict(b); nb["text"] = t
         out.append(nb)
     return out
+
+
+def _join_across_pages(pages):
+    """A page whose first body block starts lowercase continues a body paragraph of the previous page.
+    The paragraph it continues is the last body block that does not end a sentence; footnotes (small font,
+    lower on the page) and captions between them are skipped."""
+    for i in range(1, len(pages)):
+        prev, cur = pages[i - 1]["blocks"], pages[i]["blocks"]
+        if not prev or not cur:
+            continue
+        first = cur[0]["text"]
+        if not first[:1].islower():
+            continue
+        sizes = [bl.get("size") for bl in prev if bl.get("size")]
+        body_size = max(set(sizes), key=sizes.count) if sizes else None
+        target = None
+        for bl in reversed(prev):
+            t = bl["text"].rstrip()
+            if CAPTION_RE.match(t) or len(t) < 25:
+                continue
+            if body_size and bl.get("size") and bl["size"] < body_size - 0.6:
+                continue
+            target = bl
+            break
+        if target is None or target["text"].rstrip().endswith((".", "?", "!", "。")):
+            continue
+        sep = "" if target["text"].endswith("-") else " "
+        target["text"] = (target["text"][:-1] if sep == "" else target["text"]) + sep + first
+        target["spans_pages"] = [pages[i - 1]["page"], pages[i]["page"]]
+        cur.pop(0)
 
 
 def load_pdf(path, workdir):
@@ -220,6 +355,7 @@ def load_pdf(path, workdir):
     removed = _strip_running(pages)
     for p in pages:
         p["blocks"] = _merge_blocks(p["blocks"])
+    _join_across_pages(pages)
     return pages, meta, {"backend": backend, "errors": errors, "ocr": ocr, "running_lines_removed": removed}
 
 
@@ -286,6 +422,13 @@ def build_document(source_id, path, workdir):
            "paragraphs": [], "page_count": len(pages or [])}
     if not pages:
         return doc
+    alltext = " ".join(b["text"] for p in pages for b in p["blocks"])
+    splits = len(re.findall(r"(?:fi|fl) [a-z]{2,}", alltext)) - len(re.findall(r"(?:if|of)", alltext)) // 50
+    if splits >= 5:
+        for p in pages:
+            for b in p["blocks"]:
+                b["text"] = tn.fix_ligature_splits(b["text"])
+        doc["extraction"]["ligature_splits_fixed"] = splits
     section, in_refs = None, False
     for p in pages:
         n = 0
@@ -311,6 +454,10 @@ def build_document(source_id, path, workdir):
                     "section": section, "text": text}
             if b.get("bbox"):
                 para["bbox"] = b["bbox"]
+            if b.get("size"):
+                para["size"], para["max_size"] = b["size"], b.get("max_size", b["size"])
+            if b.get("spans_pages"):
+                para["spans_pages"] = b["spans_pages"]
             doc["paragraphs"].append(para)
     return doc
 

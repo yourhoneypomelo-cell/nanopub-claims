@@ -4,7 +4,7 @@ import json
 import os
 import re
 
-from . import caseio, extract, meta, textnorm as tn
+from . import align, caseio, extract, meta, textnorm as tn
 
 CUE_RE = re.compile(r"\b(we (show|find|found|demonstrate|report|observe[d]?|propose|conclude)|our results|results "
                     r"(show|indicate|suggest)|significant(ly)?|increase[sd]?|decrease[sd]?|reduce[sd]?|decline[sd]?|"
@@ -89,8 +89,9 @@ def run(input_dir, work, output):
         problems.append("no material file or inline text found in case.json or %s" % input_dir)
     contract = caseio.find_contract(case)
     fields = caseio.contract_fields(contract)
+    items = caseio.task_items(case)
     pack = {"case_id": cid, "case_path": case_path, "task_path": task_path, "sources": sources,
-            "contract_fields": fields, "problems": problems,
+            "contract_fields": fields, "contract_raw": contract, "task_items": items, "problems": problems,
             "created": datetime.datetime.utcnow().replace(microsecond=0).isoformat() + "Z"}
     extract.dump(pack, os.path.join(work, "pack.json"))
     with open(os.path.join(work, "paragraphs.md"), "w", encoding="utf-8") as f:
@@ -98,6 +99,29 @@ def run(input_dir, work, output):
             f.write("# %s  %s\n\n" % (d["source_id"], d["original_path"]))
             f.write(extract.table_of_paragraphs(d) + "\n\n")
     cands = candidates(docs)
+    if items and docs:
+        idx = align.Index(docs)
+        with open(os.path.join(work, "items.md"), "w", encoding="utf-8") as f:
+            f.write("# Task items and the paragraphs most likely to hold their evidence\n\n"
+                    "Ranked by word overlap; read them, and use np.py find for other wording. "
+                    "Answer from the paragraph text only.\n\n")
+            for it in items:
+                f.write("## %s (%s): %s\n\n" % (it["item_id"], it["kind"], it["text"]))
+                shown = []
+                for p in idx.search(it["text"], top=8, kinds=("body", "caption", "heading")):
+                    if p["kind"] == "heading":
+                        nxt = [q for q in idx.neighbours(p["pid"], 2) if q["kind"] in ("body", "caption")
+                               and q.get("section") == p.get("section")]
+                        p = nxt[0] if nxt else None
+                    if p is None or p["pid"] in [x["pid"] for x in shown]:
+                        continue
+                    shown.append(p)
+                    if len(shown) == 4:
+                        break
+                for p in shown:
+                    f.write("- [%s] p.%s (%s) %s\n" % (p["pid"], p["page"], p.get("section") or "-",
+                                                     p["text"][:600]))
+                f.write("\n")
     with open(os.path.join(work, "candidates.md"), "w", encoding="utf-8") as f:
         f.write("# Candidate claim sentences (ranked by section and cue words; you still decide)\n\n")
         for c in cands:
