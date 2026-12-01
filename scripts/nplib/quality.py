@@ -167,6 +167,9 @@ def support_status(c):
     if not ev:
         return "not_supported"
     direct = [e for e in ev if e.get("evidence_type") in ("direct_statement", "direct_data")]
+    if c.get("claim_type") == "background":
+        # a claim the paper attributes to other work is supported when the paper states it (as a report)
+        direct += [e for e in ev if e.get("evidence_type") == "citation"]
     if any(i["code"] in CRITICAL for i in errors):
         return "not_supported"
     if errors:
@@ -185,7 +188,8 @@ def confidence(c):
          "not_hedged": 0.0}
     if ev:
         f["located_evidence"] = 0.3
-        if any(e.get("evidence_type") in ("direct_statement", "direct_data") for e in ev):
+        if any(e.get("evidence_type") in ("direct_statement", "direct_data") for e in ev) or (
+                c.get("claim_type") == "background" and any(e.get("evidence_type") == "citation" for e in ev)):
             f["direct_evidence"] = 0.25
         if any(e.get("match") == "exact" for e in ev):
             f["exact_match"] = 0.15

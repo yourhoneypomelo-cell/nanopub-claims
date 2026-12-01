@@ -42,6 +42,41 @@ def _run(cmd, timeout=120):
 
 # ---------------------------------------------------------------- PDF backends
 
+def _split_paragraphs(block, texts):
+    """Split one PDF text block into paragraphs.
+
+    A new paragraph starts at a line indented by 4-40 pt from the block's left edge whose previous line
+    ends a sentence, or after a line that ends a sentence well short of the right edge. Blocks of
+    fewer than 6 lines are kept whole (captions, headings, short notes)."""
+    lines = [ln for ln in block.get("lines", []) if abs(ln.get("dir", (1, 0))[0]) >= 0.9]
+    bb = [round(x, 1) for x in block["bbox"]]
+    if len(lines) < 6 or len(lines) != len(texts):
+        return [("\n".join(texts), bb)]
+    left = min(ln["bbox"][0] for ln in lines)
+    right = max(ln["bbox"][2] for ln in lines)
+    width = max(1.0, right - left)
+    groups, cur = [], [0]
+    for i in range(1, len(lines)):
+        prev_t = texts[i - 1].rstrip()
+        ends = prev_t.endswith((".", "?", "!", ":", "。", ")")) or prev_t.endswith(".\"")
+        indent = lines[i]["bbox"][0] - left
+        short_prev = (right - lines[i - 1]["bbox"][2]) > 0.15 * width
+        starts_upper = texts[i].lstrip()[:1].isupper()
+        if ends and starts_upper and (4 <= indent <= 40 or short_prev):
+            groups.append(cur)
+            cur = []
+        cur.append(i)
+    groups.append(cur)
+    out = []
+    for g in groups:
+        x0 = min(lines[i]["bbox"][0] for i in g)
+        y0 = min(lines[i]["bbox"][1] for i in g)
+        x1 = max(lines[i]["bbox"][2] for i in g)
+        y1 = max(lines[i]["bbox"][3] for i in g)
+        out.append(("\n".join(texts[i] for i in g), [round(x0, 1), round(y0, 1), round(x1, 1), round(y1, 1)]))
+    return out
+
+
 def _column_order(blocks, page_width):
     """Reading order for 1-3 column pages: full-width blocks cut the page into bands;
     inside a band, columns (clustered by x0) are read left to right, each top to bottom."""
@@ -137,8 +172,9 @@ def _pdf_pages_fitz(path):
                 continue
             main = [s for s in sizes if not s[2]] or sizes
             size = max(main, key=lambda s: s[1])[0] if main else 0
-            blocks.append({"text": text, "bbox": [round(x, 1) for x in b["bbox"]], "size": size,
-                           "max_size": max((s[0] for s in sizes), default=0)})
+            mx = max((s[0] for s in sizes), default=0)
+            for chunk_text, chunk_bbox in _split_paragraphs(b, lines):
+                blocks.append({"text": chunk_text, "bbox": chunk_bbox, "size": size, "max_size": mx})
         # many tiny blocks clustered together are figure labels (axis ticks, token grids)
         tiny = [bl for bl in blocks if len(bl["text"].split()) <= 2 and len(bl["text"]) < 25]
         if len(tiny) >= 25 and len(tiny) > 0.6 * len(blocks):

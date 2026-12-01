@@ -40,6 +40,9 @@ python3 $S/np.py prepare --input /input --work /app/work --output /app/output
 `np.py find "words"` searches the paper; `np.py show <pid>` prints a whole paragraph. `paragraphs.md` holds
 the full text if you need it; read only the parts in scope.
 
+Work one paragraph at a time: show one paragraph, write its claims with `add`, then show the next. Do
+not plan all claims of the whole scope in your head before writing; that runs out of the reply budget.
+
 **3. Write in batches** (1 call per batch of at most 8 items)
 
 ```bash
