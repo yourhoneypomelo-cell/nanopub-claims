@@ -563,6 +563,13 @@ def build_document(source_id, path, workdir):
             for b in p["blocks"]:
                 b["text"] = tn.fix_ligature_splits(b["text"])
         doc["extraction"]["ligature_splits_fixed"] = splits
+    # body font size = the size covering most characters; a short line set larger is a heading
+    size_chars = Counter()
+    for p in pages:
+        for b in p["blocks"]:
+            if b.get("size"):
+                size_chars[b["size"]] += len(b["text"])
+    body_size = size_chars.most_common(1)[0][0] if size_chars else None
     section, in_refs = None, False
     for p in pages:
         n = 0
@@ -571,6 +578,10 @@ def build_document(source_id, path, workdir):
             if not text:
                 continue
             kind = classify(text)
+            if (kind != "heading" and body_size and b.get("size") and b["size"] >= body_size + 0.9
+                    and len(text) <= 90 and tn.word_count(text) <= 12 and not text.rstrip().endswith((".", ","))
+                    and not CAPTION_RE.match(text) and p["page"] > 1 and "\n" not in text.strip()):
+                kind = "heading"
             looks_ref = bool(re.search(r"\b(19|20)\d{2}[a-z]?\b", text)) and (
                 "et al" in text or re.search(r"[A-Z][a-z]+,\s*[A-Z]\.", text) or re.match(r"^\s*\[\d+\]", text)
                 or "doi" in text.lower() or "arxiv" in text.lower() or "proceedings" in text.lower())

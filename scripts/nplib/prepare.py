@@ -98,6 +98,26 @@ def run(input_dir, work, output):
         for d in docs:
             f.write("# %s  %s\n\n" % (d["source_id"], d["original_path"]))
             f.write(extract.table_of_paragraphs(d) + "\n\n")
+    with open(os.path.join(work, "sections.md"), "w", encoding="utf-8") as f:
+        f.write("# Section map: each section and its body paragraphs in reading order\n\n"
+                "Use these ids with `np.py show <pid>`. 'first paragraph of the Discussion' = the first id listed "
+                "under Discussion.\n\n")
+        for d in docs:
+            cur, rows = None, []
+            for p in d["paragraphs"]:
+                sec = p.get("section") or "(before first heading)"
+                if sec != cur:
+                    rows.append([sec, []])
+                    cur = sec
+                if p["kind"] in ("body", "caption"):
+                    rows[-1][1].append("%s%s" % (p["pid"], " [caption]" if p["kind"] == "caption" else ""))
+            f.write("## %s\n\n" % d["source_id"])
+            for sec, pids in rows:
+                if not pids:
+                    continue
+                shown = pids if len(pids) <= 12 else pids[:10] + ["... %d more ..." % (len(pids) - 11), pids[-1]]
+                f.write("- **%s** (%d paragraphs): %s\n" % (sec, len(pids), ", ".join(shown)))
+            f.write("\n")
     cands = candidates(docs)
     if items and docs:
         idx = align.Index(docs)

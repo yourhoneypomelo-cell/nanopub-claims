@@ -154,6 +154,68 @@ def sentences(s):
     return [x.strip() for x in out if x.strip()]
 
 
+_CLAUSE_SPLIT = re.compile(r"(?<=[,;:])\s+(?=(?:and|but|while|whereas|which|although|though|suggesting|"
+                           r"indicating|with|as|whereby|thereby|respectively)\b)|(?<=;)\s+|"
+                           "(?<=[，；])")
+
+
+def clauses(sentence):
+    """Split one sentence into clauses at coordinating/contrast points. Each clause is an exact substring of
+    the sentence, so a clause reference can be turned back into verbatim text. Short pieces (< 4 words)
+    are merged into the previous clause."""
+    parts = [p for p in _CLAUSE_SPLIT.split(sentence) if p and p.strip()]
+    out = []
+    for p in parts:
+        lead = re.match(r"(and|or|but)\b", p.strip(), re.I)
+        # ", and X" starts a clause only if X has its own verb or a number (else it closes a list)
+        list_tail = lead and lead.group(1).lower() in ("and", "or") and not _CLAUSE_VERB.search(p) and not \
+            re.search(r"\d", p)
+        # the previous clause must hold its own verb; "changes in weather, land use," does not, so the
+        # next piece continues it (a list), not a new clause
+        prev_incomplete = out and not _CLAUSE_VERB.search(re.sub(r"^(while|whereas|and|but)\s+", "", out[-1],
+                                                                   flags=re.I))
+        if out and (word_count(p) < 4 or list_tail or prev_incomplete):
+            out[-1] = out[-1] + " " + p
+        else:
+            out.append(p)
+    return [p.strip() for p in out] or [sentence]
+
+
+_CLAUSE_VERB = re.compile(r"\b(is|are|was|were|be|been|has|have|had|do|does|did|can|cannot|could|may|might|must|"
+                          r"should|will|would|shows?|showed|found|finds?|increase[sd]?|decrease[sd]?|reduce[sd]?|"
+                          r"decline[sd]?|cause[sd]?|lead[s]?|led|explain[s]?|indicate[sd]?|suggest[s]?|"
+                          r"demonstrate[sd]?|reveal(ed|s)?|observed|remain(ed|s)?|occur(s|red)?|appear(s|ed)?|"
+                          r"differ(s|ed)?|target(s|ed)?|exceed(s|ed)?|provide[sd]?|require[sd]?|yield(s|ed)?|"
+                          r"deployed|measured|estimated|used|obtained|achieved|outperform(s|ed)?|improve[sd]?|"
+                          r"contribute[sd]?|depend(s|ed)?|affect(s|ed)?|vary|varie[sd]|declined|rose|fell|"
+                          r"comprised|consist(s|ed)?|target|look|study|studied|exhibit(s|ed)?|reach(es|ed)?|"
+                          r"\w+ly\s+\w+ed)\b", re.I)
+
+
+def clause_ref_text(paragraph_text, ref):
+    """'5' -> sentence 5; '5b' -> clause b of sentence 5; '5b-c' -> clauses b..c joined as they appear."""
+    m = re.fullmatch(r"(\d+)([a-z])?(?:-([a-z]))?", str(ref).strip())
+    if not m:
+        return None
+    sents = sentences(paragraph_text)
+    si = int(m.group(1)) - 1
+    if not 0 <= si < len(sents):
+        return None
+    s = sents[si]
+    if not m.group(2):
+        return s
+    cl = clauses(s)
+    a = ord(m.group(2)) - 97
+    b = ord(m.group(3)) - 97 if m.group(3) else a
+    if not (0 <= a <= b < len(cl)):
+        return None
+    start = s.find(cl[a])
+    end = s.find(cl[b], start) + len(cl[b])
+    out = s[start:end].strip(" ,;")
+    # drop a leading connective so the span starts at the clause's own words ("and mid-summer ..." -> "mid-summer ...")
+    return re.sub(r"^(and|but|while|whereas|or)\s+", "", out, flags=re.I)
+
+
 def word_count(s):
     s = clean(s)
     return len(re.findall(r"[A-Za-z0-9]+", s)) + len(_CJK.findall(s)) // 2

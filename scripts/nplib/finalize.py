@@ -105,6 +105,15 @@ def bind_evidence(c, index, vocab):
             e = {"quote": e}
         quote = tn.collapse(e.get("quote") or e.get("text") or e.get("span") or "")
         hint = e.get("pid") or e.get("paragraph_id") or e.get("location")
+        ref = e.get("clause") or e.get("ref") or e.get("sentence_ref")
+        if ref and "#" in str(ref):
+            rpid, rpart = str(ref).split("#", 1)
+            rp = index.get(rpid.strip())
+            rtext = tn.clause_ref_text(rp["text"], rpart) if rp else None
+            if rtext:
+                quote, hint = tn.collapse(rtext), rpid.strip()
+            else:
+                e = dict(e, _bad_ref=str(ref))
         loc = index.locate(quote, hint_pid=hint) if quote else {"match": "not_found", "reason": "empty quote"}
         p = index.get(loc.get("pid")) if loc.get("pid") else None
         ev = {"evidence_id": "%s-E%d" % (c["claim_id"], j), "quote_submitted": quote, "span": loc.get("span"),
@@ -124,7 +133,10 @@ def bind_evidence(c, index, vocab):
             ev["cross_boundary"] = True
         if hint and loc.get("pid") and hint != loc.get("pid"):
             ev["pid_hint_given"] = hint
-        if loc.get("match") == "not_found":
+        if e.get("_bad_ref"):
+            ev["not_found_reason"] = ("clause reference %s does not exist; run np.py show <pid> and use a listed "
+                                      "number such as 5 or 5b" % e["_bad_ref"])
+        elif loc.get("match") == "not_found":
             ev["not_found_reason"] = loc.get("reason") or "closest similarity %.2f below %.2f" % (
                 loc.get("similarity") or 0, align.FUZZY_MIN)
             if loc.get("closest_pid"):

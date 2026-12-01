@@ -77,7 +77,9 @@ def _add(a):
         c["support_status"] = quality.support_status(c)
         report.append({"claim_id": c["claim_id"], "statement": c["statement"][:70], "support": c["support_status"],
                        "evidence": [(e["match"], e.get("pid")) for e in c["evidence"]],
-                       "fix": [i["code"] for i in c["quality_issues"] if i["severity"] == "error"]})
+                       "fix": [i["code"] for i in c["quality_issues"] if i["severity"] == "error"],
+                       **({"why": [e["not_found_reason"] for e in c["evidence"] if e.get("not_found_reason")]}
+                          if any(e.get("not_found_reason") for e in c["evidence"]) else {})})
     for ans in answers:
         ev = ans.get("evidence") or []
         ev = ev if isinstance(ev, list) else [ev]
@@ -137,12 +139,27 @@ def main(argv=None):
                 if not p:
                     print("[%s] not found. Paragraph ids look like S1:p3.2 (source:page.paragraph)." % pid)
                     continue
+                if p["kind"] == "heading":
+                    nxt = [q for q in idx.neighbours(pid, 3) if q["kind"] == "body" and q.get("section") == p.get(
+                        "section") and q["pid"] != pid]
+                    if nxt:
+                        print("[%s] is the heading '%s'; its first paragraph is %s:" % (pid, p["text"], nxt[0]["pid"]))
+                        pid, p = nxt[0]["pid"], nxt[0]
                 sents = tn.sentences(p["text"])
                 print("[%s] page %s, section %s, kind %s, %d sentences" % (pid, p["page"], p["section"], p["kind"],
                                                                          len(sents)))
                 for i, s in enumerate(sents, 1):
-                    print("  (%d) %s" % (i, s))
+                    cl = tn.clauses(s)
+                    if len(cl) == 1:
+                        print("  (%d) %s" % (i, s))
+                    else:
+                        print("  (%d)" % i)
+                        for j, c in enumerate(cl):
+                            print("     (%d%s) %s" % (i, chr(97 + j), c))
                 print()
+                print("Cite evidence by reference instead of copying text: "
+                      "{\"clause\": \"%s#5b\"} (clause b of sentence 5) or {\"clause\": \"%s#5\"} (whole sentence)."
+                      % (pid, pid))
             if len(a.args) > 1 and not a.all:
                 print("NEXT: write the claims of %s now with `np.py add` (at most 8 per call, one fact each, quote "
                       "the sentence words exactly). Then run `np.py show %s`." % (pids[0], " ".join(a.args[1:])))
