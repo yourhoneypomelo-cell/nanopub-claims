@@ -134,6 +134,10 @@ def run(input_dir, work, output):
         if items:
             f.write("- Case items to decide (answer each by id): %s\n" % ", ".join(
                 "%s (%s)" % (it["item_id"], it["kind"]) for it in items))
+        if any(d["paragraphs"] for d in docs):
+            f.write("- Claim format in one line: after `np.py show <pid>`, call `np.py apply -` with "
+                    "{\"claims\": [{\"from\": \"<pid>#<ref>\"}, ...]} for every stub you keep. Do not write claims by "
+                    "hand and do not analyse more than one paragraph before writing.\n")
         steps = []
         if any(d["paragraphs"] for d in docs):
             steps.append("`np.py show <pid>` on the in-scope paragraph(s) (see sections.md)")

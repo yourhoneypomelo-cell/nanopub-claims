@@ -233,6 +233,8 @@ def _apply(a, edits):
         text = tn.clause_ref_text(p["text"], part) if p and part else None
         if not text and p and ed.get("table_ref") or (not text and p and part == "row"):
             text = tn.collapse(p["text"])
+        if not text and p and not part:
+            text = tn.collapse(p["text"])
         if not text:
             problems.append({"ref": ref, "problem": "no such clause; run np.py show <pid> to see refs"})
             continue
