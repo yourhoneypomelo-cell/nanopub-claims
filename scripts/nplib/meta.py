@@ -210,8 +210,16 @@ def guess(doc, case=None, case_entry=None):
                     _set(rec, "authors", names, "%s..%s (blocks after title)" % (top["pid"], first_page[
                         min(len(first_page) - 1, i0 + 1)]["pid"]), "medium")
     if rec.get("_citation_authors") and not rec["authors"]["value"]:
-        au = [a.strip() for a in re.split(r",\s*", rec["_citation_authors"]) if a.strip() and a.strip() != "et al."]
-        _set(rec, "authors", au, "citation line (abbreviated names)", "medium")
+        ma0 = re.sub(r"#_#x([0-9A-Fa-f]{4});?", lambda m: chr(int(m.group(1), 16)), (meta.get("author") or "").strip())
+        full = [a for a in _norm_authors(ma0) if len(a) > 1] if ma0 and not re.search(r"\d", ma0) else []
+        cit = [a.strip() for a in re.split(r",\s*", rec["_citation_authors"]) if a.strip() and a.strip() != "et al."]
+        # the citation line abbreviates and truncates ("et al."): prefer full names from the PDF metadata
+        # when their surnames match the citation line's
+        if full and cit and all(any(c.split()[0].lower() in f.lower() for f in full) for c in cit):
+            _set(rec, "authors", full, "pdf_metadata (surnames confirmed by citation line)", "high")
+        else:
+            _set(rec, "authors", cit, "citation line (abbreviated names%s)" % (
+                "; list truncated with et al." if "et al" in rec["_citation_authors"] else ""), "medium")
     if rec.get("_citation_title") and not rec["title"]["value"]:
         _set(rec, "title", rec["_citation_title"], "citation line", "medium")
     if rec.get("_version_date") and rec["version"]["value"]:

@@ -188,25 +188,42 @@ def _pdf_pages_fitz(path):
     return pages, meta, "pymupdf"
 
 
+def _ascii_copy(path):
+    """External tools on some systems cannot open non-ASCII paths: give them an ASCII temp copy."""
+    try:
+        path.encode("ascii")
+        return path, None
+    except UnicodeEncodeError:
+        d = tempfile.mkdtemp(prefix="npx")
+        dst = os.path.join(d, "material" + os.path.splitext(path)[1].lower())
+        shutil.copyfile(path, dst)
+        return dst, d
+
+
 def _pdf_pages_pdftotext(path):
     if not shutil.which("pdftotext"):
         raise RuntimeError("pdftotext not installed")
-    code, out = _run(["pdftotext", "-enc", "UTF-8", path, "-"])
+    src, tmpdir = _ascii_copy(path)
+    try:
+        code, out = _run(["pdftotext", "-enc", "UTF-8", src, "-"])
+        info = _run(["pdfinfo", src])[1] if shutil.which("pdfinfo") else ""
+    finally:
+        if tmpdir:
+            shutil.rmtree(tmpdir, ignore_errors=True)
     if code != 0:
-        raise RuntimeError("pdftotext failed: " + out[:200])
+        raise RuntimeError("pdftotext failed (exit %s): %s" % (code, out[:200]))
     pages = []
     for pno, ptxt in enumerate(out.split("\f"), 1):
         if not ptxt.strip() and pno > 1 and pno == len(out.split("\f")):
             continue
+        ptxt = ptxt.replace("\r", "")
         blocks = [{"text": b} for b in re.split(r"\n\s*\n", ptxt) if b.strip()]
         pages.append({"page": pno, "blocks": blocks})
     meta = {}
-    if shutil.which("pdfinfo"):
-        code, info = _run(["pdfinfo", path])
-        for line in info.splitlines():
-            if ":" in line:
-                k, v = line.split(":", 1)
-                meta[k.strip().lower()] = v.strip()
+    for line in (info or "").splitlines():
+        if ":" in line:
+            k, v = line.split(":", 1)
+            meta[k.strip().lower()] = v.strip()
     return pages, meta, "pdftotext"
 
 
@@ -283,16 +300,25 @@ def _ocr_pdf(path, workdir, max_pages=30):
 
 
 def _strip_running(pages):
-    """Drop running headers/footers/page numbers that repeat on many pages."""
-    cnt = Counter()
+    """Drop running headers/footers/page numbers that repeat on many pages.
+
+    Whole repeated blocks are dropped. Repeated first or last *lines* are cut off as well, because some
+    backends (pdftotext) glue the running header to the first line of body text in one block."""
+    cnt, line_cnt = Counter(), Counter()
     for p in pages:
-        seen = set()
+        seen, seen_l = set(), set()
         for b in p["blocks"][:3] + p["blocks"][-3:]:
             key = re.sub(r"\d+", "#", tn.collapse(b["text"]).lower())
             if len(key) < 120 and key not in seen:
                 cnt[key] += 1; seen.add(key)
+            lines = [l for l in b["text"].split("\n") if l.strip()]
+            for l in lines[:1] + lines[-1:]:
+                lk = re.sub(r"\d+", "#", tn.collapse(l).lower())
+                if 8 <= len(lk) < 120 and lk not in seen_l:
+                    line_cnt[lk] += 1; seen_l.add(lk)
     limit = max(3, len(pages) // 2)
     rep = {k for k, v in cnt.items() if v >= limit}
+    rep_lines = {k for k, v in line_cnt.items() if v >= limit}
     removed = 0
     for p in pages:
         keep = []
@@ -302,6 +328,13 @@ def _strip_running(pages):
             if key in rep or re.fullmatch(r"(page\s*)?\d{1,4}(\s*(of|/)\s*\d+)?", t.lower()):
                 removed += 1
                 continue
+            lines = b["text"].split("\n")
+            while len(lines) > 1 and re.sub(r"\d+", "#", tn.collapse(lines[0]).lower()) in rep_lines:
+                lines.pop(0); removed += 1
+            while len(lines) > 1 and re.sub(r"\d+", "#", tn.collapse(lines[-1]).lower()) in rep_lines:
+                lines.pop(); removed += 1
+            if len(lines) != len(b["text"].split("\n")):
+                b = dict(b, text="\n".join(lines))
             keep.append(b)
         p["blocks"] = keep
     return removed
