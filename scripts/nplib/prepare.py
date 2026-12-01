@@ -1,0 +1,113 @@
+"""Step 1: read the case, extract every material, write the agent's reading pack and an early partial result."""
+import datetime
+import json
+import os
+import re
+
+from . import caseio, extract, meta, textnorm as tn
+
+CUE_RE = re.compile(r"\b(we (show|find|found|demonstrate|report|observe[d]?|propose|conclude)|our results|results "
+                    r"(show|indicate|suggest)|significant(ly)?|increase[sd]?|decrease[sd]?|reduce[sd]?|decline[sd]?|"
+                    r"outperform|improv|higher|lower|associated|correlat|caus|lead[s]? to|resulted|p\s*[<=]|"
+                    r"\d+(\.\d+)?\s*%|fold|in contrast|however|suggest|indicat|demonstrat|reveal)", re.I)
+SEC_WEIGHT = [(r"abstract|summary|摘要", 3), (r"conclu|结论", 3), (r"result|discussion|结果|讨论", 2),
+              (r"introduction|background|引言", 0.5), (r"method|material|experiment|方法", 0.7)]
+
+
+def _sec_w(section):
+    for pat, w in SEC_WEIGHT:
+        if section and re.search(pat, section, re.I):
+            return w
+    return 1.0
+
+
+def candidates(docs, limit=80):
+    out = []
+    for d in docs:
+        for p in d["paragraphs"]:
+            if p["kind"] not in ("body", "caption"):
+                continue
+            for s in tn.sentences(p["text"]):
+                wc = tn.word_count(s)
+                if wc < 6 or wc > 90:
+                    continue
+                cues = len(CUE_RE.findall(s))
+                nums = len(tn.numbers(s))
+                score = _sec_w(p["section"]) * (1 + cues) + 0.3 * min(nums, 4) + (0.5 if p["page"] <= 1 else 0)
+                if re.search(r"\[\d+|et al\.,? (19|20)\d{2}", s):
+                    score *= 0.6
+                out.append((score, p["pid"], p["section"], s))
+    out.sort(key=lambda x: -x[0])
+    keep = out[:limit]
+    order = {p["pid"]: i for d in docs for i, p in enumerate(d["paragraphs"])}
+    keep.sort(key=lambda x: order.get(x[1], 0))
+    return [{"pid": pid, "section": sec, "sentence": s, "score": round(sc, 2)} for sc, pid, sec, s in keep]
+
+
+def run(input_dir, work, output):
+    os.makedirs(work, exist_ok=True)
+    os.makedirs(output, exist_ok=True)
+    case, task, case_path, task_path, err = caseio.load_case(input_dir)
+    cid = caseio.case_id(case, input_dir)
+    mats = caseio.find_materials(case, input_dir, case_path)
+    docs, sources, problems = [], [], []
+    if err:
+        problems.append(err)
+    for m in mats:
+        sid = m["source_id"]
+        if m["kind"] == "inline":
+            path = os.path.join(work, "%s_inline.txt" % sid)
+            with open(path, "w", encoding="utf-8") as f:
+                f.write(m["text"])
+        elif m["path"].lower().endswith(".json"):
+            path = os.path.join(work, "%s_json.txt" % sid)
+            try:
+                with open(path, "w", encoding="utf-8") as f:
+                    f.write(caseio.json_material_to_text(m["path"]))
+            except Exception as e:
+                problems.append("%s: cannot read JSON material: %s" % (m["path"], e))
+                continue
+        else:
+            path = m["path"]
+        doc = extract.build_document(sid, path, work)
+        doc["original_path"] = m.get("path") or "case.json" + (m.get("case_pointer") or "")
+        doc["case_pointer"] = m.get("case_pointer")
+        entry = caseio.entry_for(case, m.get("case_pointer"))
+        rec = meta.guess(doc, case if len(mats) == 1 else None, entry)
+        sha = meta.sha256_file(path)
+        src = {"source_id": sid, "file": doc["original_path"], "format": doc["format"], "sha256": sha,
+               "page_count": doc["page_count"], "paragraph_count": len(doc["paragraphs"]),
+               "extraction": doc["extraction"], "metadata": meta.flatten(rec), "metadata_basis": rec,
+               "metadata_missing": meta.missing(rec), "iri": meta.source_iri(rec, sha)}
+        if not doc["paragraphs"]:
+            problems.append("%s (%s): no readable text: %s" % (sid, doc["original_path"],
+                                                                "; ".join(doc["extraction"].get("errors") or [])))
+        docs.append(doc)
+        sources.append(src)
+        extract.dump(doc, os.path.join(work, "doc_%s.json" % sid))
+    if not mats:
+        problems.append("no material file or inline text found in case.json or %s" % input_dir)
+    contract = caseio.find_contract(case)
+    fields = caseio.contract_fields(contract)
+    pack = {"case_id": cid, "case_path": case_path, "task_path": task_path, "sources": sources,
+            "contract_fields": fields, "problems": problems,
+            "created": datetime.datetime.utcnow().replace(microsecond=0).isoformat() + "Z"}
+    extract.dump(pack, os.path.join(work, "pack.json"))
+    with open(os.path.join(work, "paragraphs.md"), "w", encoding="utf-8") as f:
+        for d in docs:
+            f.write("# %s  %s\n\n" % (d["source_id"], d["original_path"]))
+            f.write(extract.table_of_paragraphs(d) + "\n\n")
+    cands = candidates(docs)
+    with open(os.path.join(work, "candidates.md"), "w", encoding="utf-8") as f:
+        f.write("# Candidate claim sentences (ranked by section and cue words; you still decide)\n\n")
+        for c in cands:
+            f.write("- [%s] (%s) %s\n" % (c["pid"], c["section"] or "-", c["sentence"]))
+    early = {"case_id": cid, "run_status": "partial" if docs and not problems else "failed",
+             "status_reason": "prepare finished; claims not yet extracted" + (
+                 "; problems: " + " | ".join(problems) if problems else ""),
+             "sources": [{k: v for k, v in s.items() if k != "metadata_basis"} for s in sources],
+             "claims": [], "answers": [], "uncertainties": problems, "limitations": ["early checkpoint"]}
+    for fdef in fields:
+        early.setdefault(fdef["name"], None)
+    extract.dump(early, os.path.join(output, "result.json"))
+    return pack, docs, cands

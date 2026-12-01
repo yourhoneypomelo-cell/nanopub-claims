@@ -1,0 +1,18 @@
+{
+ "case_id": "example-01",
+ "paper": {
+  "title": "Synthetic example passage (not a real paper)",
+  "authors": [
+   "Example Author"
+  ],
+  "year": 2024,
+  "doi": "10.0000/example"
+ },
+ "passage": "Treatment with compound X reduced tumour volume by 45% in mice (p < 0.01), whereas compound Y had no significant effect. These results suggest that X may act through inhibition of kinase Z.",
+ "output_contract": [
+  "case_id",
+  "claims",
+  "sources",
+  "run_status"
+ ]
+}

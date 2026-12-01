@@ -1,0 +1,52 @@
+{
+ "claims": [
+  {
+   "statement": "In mice, compound X reduced tumour volume by 45% (p < 0.01).",
+   "subject": "compound X",
+   "relation": "decreases",
+   "object": "tumour volume",
+   "qualifiers": [
+    {
+     "type": "organism",
+     "value": "mice"
+    }
+   ],
+   "claim_type": "quantitative_finding",
+   "certainty": "asserted",
+   "evidence": [
+    {
+     "quote": "Treatment with compound X reduced tumour volume by 45% in mice (p < 0.01)",
+     "evidence_type": "direct_data"
+    }
+   ]
+  },
+  {
+   "statement": "Compound Y had no significant effect on tumour volume in mice.",
+   "subject": "compound Y",
+   "relation": "not_associated_with",
+   "object": "tumour volume",
+   "claim_type": "negative_finding",
+   "certainty": "negated",
+   "evidence": [
+    {
+     "quote": "compound Y had no significant effect",
+     "evidence_type": "direct_statement"
+    }
+   ]
+  },
+  {
+   "statement": "Compound X may act through inhibition of kinase Z.",
+   "subject": "compound X",
+   "relation": "decreases",
+   "object": "kinase Z",
+   "claim_type": "hypothesis",
+   "certainty": "hedged",
+   "evidence": [
+    {
+     "quote": "These results suggest that X may act through inhibition of kinase Z",
+     "evidence_type": "direct_statement"
+    }
+   ]
+  }
+ ]
+}

@@ -1,0 +1,138 @@
+"""Text normalisation shared by extraction, alignment and checks (stdlib only)."""
+import re
+import unicodedata
+
+_PUNCT_MAP = {
+    "‘": "'", "’": "'", "‚": "'", "‛": "'", "′": "'",
+    "“": '"', "”": '"', "„": '"', "″": '"',
+    "‐": "-", "‑": "-", "‒": "-", "–": "-", "—": "-",
+    "―": "-", "−": "-", "­": "", "​": "", "﻿": "",
+    " ": " ", " ": " ", " ": " ",
+}
+
+_CJK = re.compile("[\u3400-\u4dbf\u4e00-\u9fff\uf900-\ufaff]")
+_WORD = re.compile(r"[a-z0-9]+(?:[.'][a-z0-9]+)*")
+
+STOP = set("""a an the of in on at to for from by with and or as is are was were be been being this that
+these those it its we our their there which who whom whose than then into onto over under between among
+via per not no can may might could would should will shall do does did has have had also such both either
+""".split())
+
+HEDGES = ["may", "might", "could", "suggest", "suggests", "suggested", "likely", "possibly", "possible",
+          "potentially", "potential", "appear", "appears", "seem", "seems", "putative", "presumably",
+          "hypothesize", "hypothesise", "hypothesis", "indicate", "indicates", "speculate", "expected", "expect",
+          "predicted", "would", "probably", "presumably", "perhaps", "tentative", "unclear", "remains to be",
+          "可能", "或许", "也许", "推测", "提示", "似乎", "假设", "疑似"]
+NEGATIONS = ["not", "no", "never", "neither", "nor", "without", "none", "fail", "failed", "fails",
+             "absence", "absent", "lack", "lacks", "unable", "cannot", "insignificant", "n.s.",
+             "未", "不", "没有", "无", "并非", "缺乏"]
+
+NUM_RE = re.compile(r"(?<![a-z])[-+]?\d+(?:[.,]\d+)*")
+
+
+def clean(s):
+    """Unicode-normalise and unify quotes/dashes; keeps case and spacing."""
+    if not s:
+        return ""
+    s = unicodedata.normalize("NFKC", s)
+    return "".join(_PUNCT_MAP.get(c, c) for c in s)
+
+
+def collapse(s):
+    return re.sub(r"\s+", " ", clean(s)).strip()
+
+
+def dehyphenate(text):
+    """Join words split across lines (``exam-\\nple`` -> ``example``) and unwrap lines."""
+    text = clean(text).replace("\r", "")
+    text = re.sub(r"([a-z])-\n([a-z])", r"\1\2", text)
+    text = re.sub(r"[ \t]*\n[ \t]*", " ", text)
+    return re.sub(r"[ \t]{2,}", " ", text).strip()
+
+
+def compact_map(s):
+    """Keep only alphanumerics (incl. CJK), lower-cased; return (compact, index map to original)."""
+    out, idx = [], []
+    for i, ch in enumerate(s or ""):
+        n = unicodedata.normalize("NFKC", _PUNCT_MAP.get(ch, ch)).lower()
+        for c in n:
+            if c.isalnum():
+                out.append(c)
+                idx.append(i)
+    return "".join(out), idx
+
+
+def compact(s):
+    return compact_map(s)[0]
+
+
+def tokens(s):
+    """Content tokens: latin words (no stop words) plus CJK character bigrams."""
+    s = clean(s).lower()
+    toks = [w for w in _WORD.findall(s) if w not in STOP and (len(w) > 1 or w.isdigit())]
+    cjk = "".join(_CJK.findall(s))
+    toks += [cjk[i:i + 2] for i in range(len(cjk) - 1)]
+    return toks
+
+
+def numbers(s):
+    """Numbers as canonical strings (commas in thousands removed, trailing zeros kept)."""
+    out = []
+    for m in NUM_RE.findall(clean(s).lower().replace("−", "-")):
+        m = m.lstrip("+")
+        if re.fullmatch(r"-?\d{1,3}(,\d{3})+", m):
+            m = m.replace(",", "")
+        m = m.replace(",", ".")
+        out.append(m.lstrip("-"))
+    return out
+
+
+def has_any(s, words):
+    low = clean(s).lower()
+    found = []
+    for w in words:
+        if _CJK.search(w):
+            if w in low:
+                found.append(w)
+        elif re.search(r"(?<![a-z])" + re.escape(w) + r"(?![a-z])", low):
+            found.append(w)
+    return found
+
+
+_ABBR = ("e.g.", "i.e.", "et al.", "fig.", "figs.", "eq.", "eqs.", "ref.", "refs.", "vs.", "approx.",
+         "no.", "vol.", "cf.", "ca.", "resp.", "sect.", "tab.", "suppl.", "dr.", "prof.", "inc.", "co.")
+
+
+def sentences(s):
+    """Split into sentences; protects common abbreviations, decimals and initials."""
+    s = collapse(s)
+    out, start, i, n = [], 0, 0, len(s)
+    while i < n:
+        ch = s[i]
+        if ch in "。！？；!?;":
+            out.append(s[start:i + 1]); start = i + 1
+        elif ch == "." and i + 1 < n and s[i + 1] == " ":
+            tail = s[max(start, i - 8):i + 1].lower()
+            prev = s[start:i].split(" ")[-1] if s[start:i] else ""
+            nxt = s[i + 2:i + 3]
+            abbr = any(tail.endswith(" " + a) or tail == a or tail.endswith("(" + a) for a in _ABBR)
+            initial = len(prev) == 1 and prev.isupper()
+            if not abbr and not initial and (nxt.isupper() or nxt.isdigit() or nxt in "([\"'" or ord(nxt or "a") > 0x2e80):
+                out.append(s[start:i + 1]); start = i + 1
+        i += 1
+    out.append(s[start:])
+    return [x.strip() for x in out if x.strip()]
+
+
+def word_count(s):
+    s = clean(s)
+    return len(re.findall(r"[A-Za-z0-9]+", s)) + len(_CJK.findall(s)) // 2
+
+
+def is_cjk(s):
+    return bool(_CJK.search(s or ""))
+
+
+def slug(s, n=48):
+    s = re.sub("[^0-9a-zA-Z\u4e00-\u9fff]+", "_", clean(s).strip().lower()).strip("_")
+    return (s[:n] or "x").strip("_")

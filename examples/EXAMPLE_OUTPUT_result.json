@@ -1,0 +1,395 @@
+{
+  "case_id": "example-01",
+  "run_status": "success",
+  "status_reason": "3 claims, all with located evidence",
+  "task_summary": null,
+  "sources": [
+    {
+      "source_id": "S1",
+      "file": "case.json/passage",
+      "format": "text",
+      "sha256": "6d5222171b707c797fd67ac2f513041d97919416006da57555dc06e1f77ac2ee",
+      "page_count": 1,
+      "paragraph_count": 1,
+      "extraction": {
+        "backend": "text",
+        "errors": [],
+        "ocr": false,
+        "paged": false
+      },
+      "metadata": {
+        "title": "Synthetic example passage (not a real paper)",
+        "authors": [
+          "Example Author"
+        ],
+        "year": 2024,
+        "doi": "10.0000/example",
+        "arxiv_id": null,
+        "pmid": null,
+        "pmcid": null,
+        "venue": null,
+        "version": null,
+        "url": "https://doi.org/10.0000/example",
+        "publisher": null,
+        "license": null
+      },
+      "metadata_basis": {
+        "title": {
+          "value": "Synthetic example passage (not a real paper)",
+          "basis": "case.json(material)",
+          "confidence": "high"
+        },
+        "authors": {
+          "value": [
+            "Example Author"
+          ],
+          "basis": "case.json(material)",
+          "confidence": "high"
+        },
+        "year": {
+          "value": 2024,
+          "basis": "case.json(material)",
+          "confidence": "high"
+        },
+        "doi": {
+          "value": "10.0000/example",
+          "basis": "case.json(material)",
+          "confidence": "high"
+        },
+        "arxiv_id": {
+          "value": null,
+          "basis": null,
+          "confidence": null
+        },
+        "pmid": {
+          "value": null,
+          "basis": null,
+          "confidence": null
+        },
+        "pmcid": {
+          "value": null,
+          "basis": null,
+          "confidence": null
+        },
+        "venue": {
+          "value": null,
+          "basis": null,
+          "confidence": null
+        },
+        "version": {
+          "value": null,
+          "basis": null,
+          "confidence": null
+        },
+        "url": {
+          "value": "https://doi.org/10.0000/example",
+          "basis": "derived_from_doi",
+          "confidence": "high"
+        },
+        "publisher": {
+          "value": null,
+          "basis": null,
+          "confidence": null
+        },
+        "license": {
+          "value": null,
+          "basis": null,
+          "confidence": null
+        }
+      },
+      "metadata_missing": [],
+      "iri": "https://doi.org/10.0000/example"
+    }
+  ],
+  "claims": [
+    {
+      "claim_id": "C01",
+      "statement": "In mice, compound X reduced tumour volume by 45% (p < 0.01).",
+      "subject": "compound X",
+      "subject_type": "other",
+      "relation": "decreases",
+      "relation_text": "",
+      "object": "tumour volume",
+      "object_type": "other",
+      "claim_type": "quantitative_finding",
+      "certainty": "asserted",
+      "qualifiers": [
+        {
+          "type": "organism",
+          "value": "mice"
+        }
+      ],
+      "qualifiers_text": "mice",
+      "parent_passage_pid": null,
+      "evidence": [
+        {
+          "evidence_id": "C01-E1",
+          "quote_submitted": "Treatment with compound X reduced tumour volume by 45% in mice (p < 0.01)",
+          "span": "Treatment with compound X reduced tumour volume by 45% in mice (p < 0.01)",
+          "match": "exact",
+          "similarity": 1.0,
+          "pid": "S1:p1.1",
+          "pids": [
+            "S1:p1.1"
+          ],
+          "page": 1,
+          "source_id": "S1",
+          "section": null,
+          "kind": "body",
+          "evidence_type": "direct_data",
+          "stance": "supports",
+          "inference_note": null,
+          "sentence": "Treatment with compound X reduced tumour volume by 45% in mice (p < 0.01), whereas compound Y had no significant effect.",
+          "char_start": 0,
+          "char_end": 72
+        }
+      ],
+      "quality_issues": [],
+      "support_status": "supported",
+      "confidence": 1.0,
+      "confidence_basis": {
+        "located_evidence": 0.3,
+        "direct_evidence": 0.25,
+        "exact_match": 0.15,
+        "no_errors": 0.15,
+        "no_warnings": 0.05,
+        "not_hedged": 0.1,
+        "cap_for_supported": -0.0
+      },
+      "relation_iri": "http://purl.obolibrary.org/obo/RO_0002212",
+      "triple": [
+        "compound X",
+        "decreases",
+        "tumour volume"
+      ]
+    },
+    {
+      "claim_id": "C02",
+      "statement": "Compound Y had no significant effect on tumour volume in mice.",
+      "subject": "compound Y",
+      "subject_type": "other",
+      "relation": "not_associated_with",
+      "relation_text": "",
+      "object": "tumour volume",
+      "object_type": "other",
+      "claim_type": "negative_finding",
+      "certainty": "negated",
+      "qualifiers": [],
+      "qualifiers_text": "",
+      "parent_passage_pid": null,
+      "evidence": [
+        {
+          "evidence_id": "C02-E1",
+          "quote_submitted": "compound Y had no significant effect",
+          "span": "compound Y had no significant effect",
+          "match": "exact",
+          "similarity": 1.0,
+          "pid": "S1:p1.1",
+          "pids": [
+            "S1:p1.1"
+          ],
+          "page": 1,
+          "source_id": "S1",
+          "section": null,
+          "kind": "body",
+          "evidence_type": "direct_statement",
+          "stance": "supports",
+          "inference_note": null,
+          "sentence": "Treatment with compound X reduced tumour volume by 45% in mice (p < 0.01), whereas compound Y had no significant effect.",
+          "char_start": 83,
+          "char_end": 119
+        }
+      ],
+      "quality_issues": [],
+      "support_status": "supported",
+      "confidence": 1.0,
+      "confidence_basis": {
+        "located_evidence": 0.3,
+        "direct_evidence": 0.25,
+        "exact_match": 0.15,
+        "no_errors": 0.15,
+        "no_warnings": 0.05,
+        "not_hedged": 0.1,
+        "cap_for_supported": -0.0
+      },
+      "relation_iri": null,
+      "triple": [
+        "compound Y",
+        "not_associated_with",
+        "tumour volume"
+      ]
+    },
+    {
+      "claim_id": "C03",
+      "statement": "Compound X may act through inhibition of kinase Z.",
+      "subject": "compound X",
+      "subject_type": "other",
+      "relation": "decreases",
+      "relation_text": "",
+      "object": "kinase Z",
+      "object_type": "other",
+      "claim_type": "hypothesis",
+      "certainty": "hedged",
+      "qualifiers": [],
+      "qualifiers_text": "",
+      "parent_passage_pid": null,
+      "evidence": [
+        {
+          "evidence_id": "C03-E1",
+          "quote_submitted": "These results suggest that X may act through inhibition of kinase Z",
+          "span": "These results suggest that X may act through inhibition of kinase Z",
+          "match": "exact",
+          "similarity": 1.0,
+          "pid": "S1:p1.1",
+          "pids": [
+            "S1:p1.1"
+          ],
+          "page": 1,
+          "source_id": "S1",
+          "section": null,
+          "kind": "body",
+          "evidence_type": "direct_statement",
+          "stance": "supports",
+          "inference_note": null,
+          "sentence": "These results suggest that X may act through inhibition of kinase Z.",
+          "char_start": 121,
+          "char_end": 188
+        }
+      ],
+      "quality_issues": [],
+      "support_status": "supported",
+      "confidence": 0.9,
+      "confidence_basis": {
+        "located_evidence": 0.3,
+        "direct_evidence": 0.25,
+        "exact_match": 0.15,
+        "no_errors": 0.15,
+        "no_warnings": 0.05,
+        "not_hedged": 0.0
+      },
+      "relation_iri": "http://purl.obolibrary.org/obo/RO_0002212",
+      "triple": [
+        "compound X",
+        "decreases",
+        "kinase Z"
+      ]
+    }
+  ],
+  "answers": [],
+  "quality_summary": {
+    "claims": 3,
+    "by_support_status": {
+      "supported": 3
+    },
+    "issue_counts": {},
+    "rules": {
+      "Q01_NO_EVIDENCE": {
+        "severity": "error",
+        "test": "claim has no evidence item"
+      },
+      "Q02_EVIDENCE_NOT_FOUND": {
+        "severity": "error",
+        "test": "no evidence quote was found in the source text (exact or fuzzy)"
+      },
+      "Q03_COMPOUND_CLAIM": {
+        "severity": "warn",
+        "test": "statement looks like several claims joined (and/while/whereas/; or 2+ main verbs)"
+      },
+      "Q04_TOO_BROAD": {
+        "severity": "warn",
+        "test": "statement is long (>45 words) or copies a whole paragraph; split it"
+      },
+      "Q05_LOW_OVERLAP": {
+        "severity": "warn",
+        "test": "few content words of the statement appear in its evidence"
+      },
+      "Q06_NUMBER_MISMATCH": {
+        "severity": "error",
+        "test": "a number in the statement does not occur in any located evidence"
+      },
+      "Q07_HEDGE_LOST": {
+        "severity": "warn",
+        "test": "evidence is hedged (may/suggest/...) but certainty says asserted"
+      },
+      "Q08_NEGATION_MISMATCH": {
+        "severity": "error",
+        "test": "evidence is negated but the claim is not (or the reverse)"
+      },
+      "Q09_SUBJECT_NOT_IN_EVIDENCE": {
+        "severity": "warn",
+        "test": "subject term does not appear in evidence or its paragraph"
+      },
+      "Q10_OBJECT_NOT_IN_EVIDENCE": {
+        "severity": "warn",
+        "test": "object term does not appear in evidence or its paragraph"
+      },
+      "Q11_RELATION_UNKNOWN": {
+        "severity": "error",
+        "test": "relation is not in the controlled vocabulary"
+      },
+      "Q12_RELATION_CUE_CONFLICT": {
+        "severity": "warn",
+        "test": "relation contradicts the direction words in the evidence (increase vs decrease)"
+      },
+      "Q13_CITE_THROUGH": {
+        "severity": "warn",
+        "test": "evidence cites other work; claim should be typed background, evidence citation"
+      },
+      "Q14_EVIDENCE_IN_REFERENCES": {
+        "severity": "error",
+        "test": "evidence comes from the reference list"
+      },
+      "Q15_EVIDENCE_TOO_LONG": {
+        "severity": "warn",
+        "test": "evidence span is longer than needed (>80 words); give the minimal span"
+      },
+      "Q16_DUPLICATE": {
+        "severity": "warn",
+        "test": "near-duplicate of another claim"
+      },
+      "Q17_MISSING_FIELD": {
+        "severity": "error",
+        "test": "required claim field is empty"
+      },
+      "Q18_INFERENCE_WITHOUT_NOTE": {
+        "severity": "warn",
+        "test": "indirect_inference evidence without inference_note"
+      },
+      "Q19_SOURCE_INCOMPLETE": {
+        "severity": "warn",
+        "test": "source metadata lacks title, authors, year or an identifier"
+      },
+      "Q20_CONTRADICTED": {
+        "severity": "error",
+        "test": "an evidence item is marked as contradicting the claim"
+      }
+    },
+    "evidence_located": 3,
+    "evidence_total": 3
+  },
+  "uncertainties": [
+    "C03 is hedged in the source: Compound X may act through inhibition of kinase Z."
+  ],
+  "limitations": [
+    "claims are machine extracted and unreviewed; confidence is a rule score, not a probability",
+    "evidence locations refer to paragraph ids of this skill's extraction (see sources[].extraction)"
+  ],
+  "change_log": [],
+  "exports": {
+    "claims_json": "claims.json",
+    "nanopubs_trig": "nanopubs.trig",
+    "jsonld": "nanopubs.jsonld",
+    "csv": "claims.csv",
+    "report": "report.md",
+    "trig_check": {
+      "problems": [],
+      "rdflib_triples": 115
+    }
+  },
+  "generated_at": "2026-12-01T10:41:14Z",
+  "skill": {
+    "name": "nanopub-claims",
+    "version": "1.0.0",
+    "vocab_version": "1.0.0"
+  }
+}

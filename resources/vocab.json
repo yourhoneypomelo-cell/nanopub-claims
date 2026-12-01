@@ -1,0 +1,62 @@
+{
+  "version": "1.0.0",
+  "description": "Controlled vocabularies used by the nanopub-claims skill. Every value written to claims.json must come from these lists; check.py rejects anything else.",
+  "relation_types": {
+    "increases": {"label": "increases / upregulates / raises", "iri": "http://purl.obolibrary.org/obo/RO_0002213", "cues": ["increase", "increased", "increases", "upregulat", "elevat", "raise", "enhance", "promot", "induce", "boost", "higher", "more", "提高", "增加", "上调", "促进"], "direction": "subject->object"},
+    "decreases": {"label": "decreases / downregulates / lowers", "iri": "http://purl.obolibrary.org/obo/RO_0002212", "cues": ["decrease", "decreased", "reduce", "reduced", "decline", "downregulat", "lower", "inhibit", "suppress", "attenuat", "fewer", "less", "loss", "降低", "减少", "下降", "抑制"], "direction": "subject->object"},
+    "causes": {"label": "causes / leads to", "iri": "http://purl.obolibrary.org/obo/RO_0002410", "cues": ["cause", "caused", "leads to", "led to", "results in", "resulted in", "drive", "driven", "导致", "引起"], "direction": "subject->object"},
+    "prevents": {"label": "prevents / protects against", "iri": "http://purl.obolibrary.org/obo/RO_0002599", "cues": ["prevent", "protect", "block", "abolish", "防止", "阻止"], "direction": "subject->object"},
+    "regulates": {"label": "regulates / modulates (direction unspecified)", "iri": "http://purl.obolibrary.org/obo/RO_0002211", "cues": ["regulat", "modulat", "control", "affect", "influence", "调控", "影响"], "direction": "subject->object"},
+    "correlated_with": {"label": "is correlated / associated with (no causal claim)", "iri": "http://semanticscience.org/resource/SIO_000001", "cues": ["correlat", "associat", "linked", "related to", "co-occur", "相关", "关联"], "direction": "symmetric"},
+    "not_associated_with": {"label": "shows no association / no significant effect", "iri": null, "cues": ["no significant", "not associated", "no association", "no effect", "did not", "not affect", "无显著", "无关"], "direction": "symmetric"},
+    "binds": {"label": "binds / interacts with", "iri": "http://purl.obolibrary.org/obo/RO_0002436", "cues": ["bind", "interact", "complex with", "结合", "相互作用"], "direction": "symmetric"},
+    "part_of": {"label": "is part of / located in", "iri": "http://purl.obolibrary.org/obo/BFO_0000050", "cues": ["part of", "component of", "located in", "localiz", "组成", "位于"], "direction": "subject->object"},
+    "has_property": {"label": "has property / has measured value", "iri": "http://semanticscience.org/resource/SIO_000223", "cues": ["is", "was", "has", "exhibit", "show", "measured", "reached", "achieve", "具有", "为"], "direction": "subject->object"},
+    "outperforms": {"label": "performs better than (on a stated metric)", "iri": null, "cues": ["outperform", "better than", "surpass", "exceed", "superior", "beats", "优于", "超过"], "direction": "subject->object"},
+    "comparable_to": {"label": "performs on par with", "iri": null, "cues": ["on par", "comparable", "similar to", "matches", "as well as", "相当", "持平"], "direction": "symmetric"},
+    "is_a": {"label": "is a kind of / is classified as", "iri": "http://www.w3.org/2000/01/rdf-schema#subClassOf", "cues": ["is a", "is an", "type of", "class of", "属于"], "direction": "subject->object"},
+    "requires": {"label": "requires / depends on", "iri": "http://purl.obolibrary.org/obo/RO_0002502", "cues": ["require", "depend", "necessary", "essential for", "需要", "依赖"], "direction": "subject->object"},
+    "produces": {"label": "produces / yields / synthesises", "iri": "http://purl.obolibrary.org/obo/RO_0003000", "cues": ["produce", "yield", "synthesi", "generat", "生成", "产生"], "direction": "subject->object"},
+    "used_for": {"label": "is used for / enables", "iri": "http://semanticscience.org/resource/SIO_000233", "cues": ["used for", "used to", "enable", "allow", "用于"], "direction": "subject->object"},
+    "other": {"label": "other relation; relation_text must say what", "iri": null, "cues": [], "direction": "subject->object"}
+  },
+  "claim_types": {
+    "finding": "Result the paper reports from its own data or experiments.",
+    "quantitative_finding": "A finding that states a number, rate, effect size or statistic.",
+    "comparison": "A result comparing two or more methods, groups or conditions.",
+    "method": "What the authors did or how something was measured (setup, design, sample).",
+    "hypothesis": "A claim the authors propose or speculate, not established by their data.",
+    "background": "A claim the paper attributes to prior work (cite-through). Not the paper's own result.",
+    "definition": "A definition or classification statement.",
+    "limitation": "A limitation, caveat or scope restriction stated by the authors.",
+    "negative_finding": "A reported absence of effect or failure to observe something."
+  },
+  "evidence_types": {
+    "direct_statement": "The span states the claim itself (same subject, relation, object and qualifiers).",
+    "direct_data": "The span reports the measurement or statistic the claim rests on (numbers, table cell, figure value).",
+    "indirect_inference": "The claim follows from the span only through a step the span does not state; the step must be written in inference_note.",
+    "citation": "The span supports the claim only by citing other work; the claim is background, not a finding of this paper."
+  },
+  "certainty": {
+    "asserted": "Stated as fact, no hedge.",
+    "hedged": "Stated with a hedge word (may, might, suggest, likely, ...).",
+    "speculative": "Explicitly proposed as hypothesis, speculation or future work.",
+    "negated": "The claim is that something does NOT hold."
+  },
+  "support_status": {
+    "supported": "At least one direct_statement or direct_data evidence item located exactly or fuzzily in the source.",
+    "partially_supported": "Located evidence supports only part of the claim, or only indirect_inference evidence exists.",
+    "not_supported": "No located evidence supports the claim; it is kept only so the reviewer sees it was rejected.",
+    "contradicted": "Located evidence states the opposite of the claim.",
+    "not_reported": "The material does not report this item (used for questions the case asks that the paper does not answer).",
+    "cannot_determine": "The material is unreadable, ambiguous or conflicting for this item."
+  },
+  "entity_types": ["gene_or_protein", "chemical", "material", "organism", "cell_or_tissue", "disease_or_phenotype", "process", "method_or_model", "dataset", "metric", "quantity", "place", "population_or_group", "intervention", "concept", "other"],
+  "run_status": {
+    "success": "All requested parts completed and every reported claim has located evidence.",
+    "partial": "Some parts completed; the limits are listed in status_reason and limitations.",
+    "cannot_determine": "The material does not allow an answer (unreadable, absent, conflicting).",
+    "refused": "The task cannot be done as asked (e.g. it asks to invent data); reason given.",
+    "failed": "The run broke (tool error, timeout); partial outputs, if any, are listed."
+  }
+}
