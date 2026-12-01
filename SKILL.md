@@ -45,6 +45,9 @@ which paragraph, which questions). Then read the file that fits the task:
 | answer questions | `/app/work/items.md` (each question with its likely evidence paragraphs) | `answers` (+ `claims` for the facts) |
 | verify given assertions | `/app/work/items.md` | `answers`, one verdict per assertion |
 
+**Never open `paragraphs.md` or `candidates.md`**: they are the whole paper and will fill the context. Work
+only through `show <pid>` on the ids listed in `sections.md`.
+
 "First paragraph of the Discussion" is the first id listed under Discussion in `sections.md`; showing a
 heading id prints the paragraph after it. `np.py find "words"` searches the paper. `candidates.md` lists
 likely claim sentences of the whole paper when the scope is "the main conclusions".
