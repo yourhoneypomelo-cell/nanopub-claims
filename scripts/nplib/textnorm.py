@@ -109,16 +109,31 @@ def tokens(s):
     return toks
 
 
+_NUM_CORE = r"\d+(?:,\d{3})*(?:\.\d+)?(?:\s*%)?"
+
+
+def _canon_num(tok):
+    tok = tok.lstrip("+-−").replace(" ", "")
+    pct = tok.endswith("%")
+    tok = tok.rstrip("%")
+    # split a run that holds a thousands group plus decimals, e.g. 1,841.3 -> 1841.3
+    tok = re.sub(r"(?<=\d),(?=\d{3}(?:\D|$))", "", tok)
+    if tok.count(".") > 1:  # European decimal commas
+        tok = tok.replace(".", "").replace(",", ".")
+    else:
+        tok = tok.replace(",", ".")
+    return tok + ("%" if pct else "")
+
+
 def numbers(s):
-    """Numbers as canonical strings (commas in thousands removed, trailing zeros kept)."""
-    out = []
-    for m in NUM_RE.findall(clean(s).lower().replace("−", "-")):
-        m = m.lstrip("+")
-        if re.fullmatch(r"-?\d{1,3}(,\d{3})+", m):
-            m = m.replace(",", "")
-        m = m.replace(",", ".")
-        out.append(m.lstrip("-"))
-    return out
+    """Numbers as canonical strings: thousands separators removed, decimal comma -> dot, % kept."""
+    return [_canon_num(m) for m in re.findall(_NUM_CORE, clean(s).lower().replace("−", "-")) if re.search(r"\d", m)]
+
+
+def verbatim_numbers(s):
+    """Numbers as written, normalised only for whitespace and Unicode: '28.54%', '1,841', '0.32'."""
+    s = unicodedata.normalize("NFKC", str(s or "")).replace("−", "-")
+    return [re.sub(r"\s+", "", m) for m in re.findall(_NUM_CORE, s)]
 
 
 def has_any(s, words):

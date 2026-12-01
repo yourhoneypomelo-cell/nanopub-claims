@@ -214,18 +214,39 @@ def main(argv=None):
                 sents = tn.sentences(p["text"])
                 print("[%s] page %s, section %s, kind %s, %d sentences" % (pid, p["page"], p["section"], p["kind"],
                                                                          len(sents)))
+                refs = []
                 for i, s in enumerate(sents, 1):
                     cl = tn.clauses(s)
                     if len(cl) == 1:
+                        refs.append("%d" % i)
                         print("  (%d) %s" % (i, s))
                     else:
                         print("  (%d)" % i)
                         for j, c in enumerate(cl):
+                            refs.append("%d%s" % (i, chr(97 + j)))
                             print("     (%d%s) %s" % (i, chr(97 + j), c))
                 print()
-                print("Cite evidence by reference instead of copying text: "
-                      "{\"clause\": \"%s#5b\"} (clause b of sentence 5) or {\"clause\": \"%s#5\"} (whole sentence)."
-                      % (pid, pid))
+                print("  CLAIM STUBS for %s - each line is one claim to fill in; write them with `np.py add` using "
+                      "these clause references (do not read more paragraphs first):" % pid)
+                shown = 0
+                for i, s in enumerate(sents, 1):
+                    cl = tn.clauses(s)
+                    if len(cl) == 1:
+                        pieces = [(str(i), s)]
+                    else:
+                        pieces = [("%d%s" % (i, chr(97 + j)), c) for j, c in enumerate(cl)]
+                    for ref, piece in pieces:
+                        if tn.word_count(piece) < 5:
+                            continue
+                        w = tn.word_count(piece)
+                        if w > 45:
+                            print("  (%s) [LONG, %d words: split it into 2-3 claims] %s" % (ref, w, piece))
+                            continue
+                        print('  (%s) %s' % (ref, piece))
+                        shown += 1
+                print('  skeleton: {"claims": [{"statement": "<the sentence as a standalone claim>", "subject": '
+                      '"<term>", "relation": "<from the list>", "object": "<term>", "claim_type": "finding", '
+                      '"certainty": "asserted", "evidence": [{"clause": "%s#%s"}]}]}' % (pid, refs[0] if refs else "1"))
             if len(a.args) > 1 and not a.all:
                 print("NEXT: write the claims of %s now with `np.py add` (at most 8 per call, one fact each, quote "
                       "the sentence words exactly). Then run `np.py show %s`." % (pids[0], " ".join(a.args[1:])))

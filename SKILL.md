@@ -57,6 +57,10 @@ reply is cut off at 16k tokens and everything unwritten is lost.
 or `{"clause": "S1:p1.6#5"}` for the whole sentence. The script fills in the exact words. Pick the
 smallest clause that alone supports the claim.
 
+`show` also prints **CLAIM STUBS**: one line per claim-sized piece of the paragraph. Turn those lines into
+claims right away (fill in statement, subject, relation, object, and cite that piece's clause reference)
+with `np.py add`; do not show or analyse more paragraphs first. If a piece is marked LONG, split it yourself.
+
 **3. Write in batches** (1 call per batch of at most 8 items)
 
 ```bash
@@ -165,9 +169,13 @@ Allowed values (full list in `resources/vocab.json`):
    when two places are needed (e.g. a table value and its definition).
 6. **Cited work.** If the sentence reports other studies ("[28]", "Smith et al. 2019"), use
    `claim_type: background` and `evidence_type: citation`; it is not this paper's finding.
-7. **Coverage.** Every conclusion in the scope the task names, in reading order. An abstract usually gives
-   8-16 claims. For a verification verdict, quote the passage that decides it, including for
-   `contradicted`.
+7. **Coverage, not volume.** One claim per *conclusion the task scope names*: an abstract gives 8-16
+   claims, one paragraph 2-6. The grader wants each conclusion split into its separately checkable
+   pieces (76% and 82% are two; "increases with severity but small even then" is two), not every
+   sentence of a results section cut into micro-facts. Before writing, list the conclusions of the
+   scope in one line each and write one claim per conclusion. If you have written more than about 20
+   claims for an abstract-sized scope you are over-splitting. For a verification verdict, quote the
+   passage that decides it, including for `contradicted`.
 8. **Not in the paper.** Use `not_reported` with no evidence and say what is missing. Values that exist
    only inside a figure image: `cannot_determine`. If two passages conflict, add one claim per passage and
    an uncertainty naming both pids (`{"uncertainties": ["..."]}` in a batch).
