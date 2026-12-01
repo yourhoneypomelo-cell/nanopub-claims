@@ -105,6 +105,7 @@ def main(argv=None):
     ap.add_argument("--output")
     ap.add_argument("--draft")
     ap.add_argument("--top", type=int, default=6)
+    ap.add_argument("--all", action="store_true", help="show: print every paragraph given")
     a = _defaults(ap.parse_args(argv))
     if hasattr(sys.stdout, "reconfigure"):
         sys.stdout.reconfigure(encoding="utf-8", errors="replace")
@@ -129,10 +130,24 @@ def main(argv=None):
             for p in idx.search(q, top=a.top):
                 print("[%s] (%s) %s\n" % (p["pid"], p.get("section") or "-", p["text"][:700]))
         elif a.cmd == "show":
-            for pid in a.args:
+            from nplib import textnorm as tn
+            pids = a.args[:1] if not a.all else a.args
+            for pid in pids:
                 p = idx.get(pid)
-                print("[%s] page %s, section %s, kind %s\n%s\n" % (pid, p["page"], p["section"], p["kind"], p["text"])
-                      if p else "[%s] not found" % pid)
+                if not p:
+                    print("[%s] not found. Paragraph ids look like S1:p3.2 (source:page.paragraph)." % pid)
+                    continue
+                sents = tn.sentences(p["text"])
+                print("[%s] page %s, section %s, kind %s, %d sentences" % (pid, p["page"], p["section"], p["kind"],
+                                                                         len(sents)))
+                for i, s in enumerate(sents, 1):
+                    print("  (%d) %s" % (i, s))
+                print()
+            if len(a.args) > 1 and not a.all:
+                print("NEXT: write the claims of %s now with `np.py add` (at most 8 per call, one fact each, quote "
+                      "the sentence words exactly). Then run `np.py show %s`." % (pids[0], " ".join(a.args[1:])))
+            else:
+                print("NEXT: write the claims of this paragraph now with `np.py add` (at most 8 per call).")
         else:
             print(json.dumps(idx.locate(q), ensure_ascii=False, indent=2))
         return 0

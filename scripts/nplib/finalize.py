@@ -37,6 +37,31 @@ def _as_list(x):
     return x if isinstance(x, list) else [x]
 
 
+NEGATED_REL = re.compile(r"\b(cannot|can not|does not|do not|did not|not|no|never|without)\b|regardless|irrespective")
+
+
+def map_relation_text(text, vocab):
+    """Map a free relation phrase ('considerably exceeds', 'were largely comprised of') to a vocab relation.
+    Returns None when no cue matches; negated phrases map only to not_associated_with."""
+    t = tn.clean(text).lower()
+    if NEGATED_REL.search(t):
+        return "not_associated_with" if re.search(r"explain|affect|associat|relat|depend|regardless|"
+                                                 r"irrespective|effect|influence", t) else None
+    best, best_len = None, 0
+    for name, spec in vocab["relation_types"].items():
+        if name == "other":
+            continue
+        for cue in spec.get("cues") or []:
+            cue_l = cue.lower()
+            if len(cue_l) < 3 and cue_l not in ("is", "has"):
+                continue
+            if re.search(r"(?<![a-z])" + re.escape(cue_l), t) and len(cue_l) > best_len:
+                best, best_len = name, len(cue_l)
+    if best in ("has_property", "is_a") and best_len <= 3:
+        return None
+    return best
+
+
 def normalise_claim(raw, i, vocab):
     c = {"claim_id": str(raw.get("claim_id") or raw.get("id") or "C%02d" % i)}
     c["statement"] = tn.collapse(raw.get("statement") or raw.get("claim") or raw.get("assertion") or "")
@@ -45,6 +70,11 @@ def normalise_claim(raw, i, vocab):
     rel = raw.get("relation") or raw.get("predicate") or ""
     c["relation"] = _norm_enum(rel, list(vocab["relation_types"].keys()), "other") if rel else ""
     c["relation_text"] = tn.collapse(raw.get("relation_text") or (rel if c["relation"] == "other" else "") or "")
+    if c["relation"] in ("other", "") and c["relation_text"]:
+        mapped = map_relation_text(c["relation_text"], vocab)
+        if mapped:
+            c["relation"] = mapped
+            c["relation_mapped_from"] = c["relation_text"]
     c["object"] = tn.collapse(raw.get("object") or "")
     c["object_type"] = _norm_enum(raw.get("object_type"), vocab["entity_types"], "other")
     c["claim_type"] = _norm_enum(raw.get("claim_type") or raw.get("type"), list(vocab["claim_types"].keys()),
@@ -193,6 +223,11 @@ def run(work, output, draft_path=None):
         change_log.append("duplicate claim ids in draft; renumbered C01..")
     para_text = lambda pid: (index.get(pid) or {}).get("text")
     for c in claims:
+        if quality.own_result_vs_citation(c):
+            c["claim_type_given"] = c["claim_type"]
+            c["claim_type"] = "comparison"
+            change_log.append("%s: claim_type background -> comparison (own result compared with cited work)"
+                              % c["claim_id"])
         c["quality_issues"] = quality.check_claim(c, vocab, para_text)
     quality.dedupe(claims)
     src_missing = [s["source_id"] for s in pack["sources"] if s.get("metadata_missing")]
@@ -416,7 +451,8 @@ def report(r):
                                                         c["relation"], c["support_status"], c["confidence"], loc))
     L += ["", "## Evidence", ""]
     for c in r["claims"]:
-        L.append("**%s** %s" % (c["claim_id"], c["statement"]))
+        L.append("**%s** %s%s" % (c["claim_id"], c["statement"],
+                                   " (restates %s)" % c["restates"] if c.get("restates") else ""))
         for e in c["evidence"]:
             L.append("- %s, page %s, %s, %s: \"%s\"" % (e["evidence_type"], e.get("page"), e.get("pid"), e["match"],
                                                        (e.get("span") or e.get("quote_submitted") or "")[:400]))

@@ -40,8 +40,11 @@ python3 $S/np.py prepare --input /input --work /app/work --output /app/output
 `np.py find "words"` searches the paper; `np.py show <pid>` prints a whole paragraph. `paragraphs.md` holds
 the full text if you need it; read only the parts in scope.
 
-Work one paragraph at a time: show one paragraph, write its claims with `add`, then show the next. Do
-not plan all claims of the whole scope in your head before writing; that runs out of the reply budget.
+**Work one paragraph at a time.** `np.py show S1:p1.6 S1:p14.5` prints only the first paragraph, as
+numbered sentences, and tells you which one comes next. Write that paragraph's claims with `add`
+straight away, then show the next one. Keep your thinking short: decide each sentence's claims in one
+line each and write them. Never plan the claims of more than one paragraph before calling `add`; the
+reply is cut off at 16k tokens and everything unwritten is lost.
 
 **3. Write in batches** (1 call per batch of at most 8 items)
 
@@ -90,8 +93,10 @@ Answer to a question, or verdict on an assertion (`question_id` = the id in case
 
 Allowed values (full list in `resources/vocab.json`):
 - `relation`: increases, decreases, causes, prevents, regulates, correlated_with, not_associated_with,
-  binds, part_of, has_property, outperforms, comparable_to, is_a, requires, produces, used_for, other
-  (with `relation_text`).
+  binds, part_of, has_property, outperforms, comparable_to, exceeds, differs_from, is_a, requires,
+  depends_on, produces, used_for, measured_by, consists_of, targets, occurs_in, recommends,
+  attracts_attention, other. Always also give `relation_text` (the paper's verb phrase, e.g.
+  "considerably exceeds"); it is kept and used to map `other` to a listed relation.
 - `claim_type`: finding, quantitative_finding, comparison, method, hypothesis, background, definition,
   limitation, negative_finding.
 - `certainty`: asserted, hedged, speculative, negated.

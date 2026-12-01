@@ -1,24 +1,369 @@
 {
-  "version": "1.0.0",
+  "version": "1.1.0",
   "description": "Controlled vocabularies used by the nanopub-claims skill. Every value written to claims.json must come from these lists; check.py rejects anything else.",
   "relation_types": {
-    "increases": {"label": "increases / upregulates / raises", "iri": "http://purl.obolibrary.org/obo/RO_0002213", "cues": ["increase", "increased", "increases", "upregulat", "elevat", "raise", "enhance", "promot", "induce", "boost", "higher", "more", "提高", "增加", "上调", "促进"], "direction": "subject->object"},
-    "decreases": {"label": "decreases / downregulates / lowers", "iri": "http://purl.obolibrary.org/obo/RO_0002212", "cues": ["decrease", "decreased", "reduce", "reduced", "decline", "downregulat", "lower", "inhibit", "suppress", "attenuat", "fewer", "less", "loss", "降低", "减少", "下降", "抑制"], "direction": "subject->object"},
-    "causes": {"label": "causes / leads to", "iri": "http://purl.obolibrary.org/obo/RO_0002410", "cues": ["cause", "caused", "leads to", "led to", "results in", "resulted in", "drive", "driven", "导致", "引起"], "direction": "subject->object"},
-    "prevents": {"label": "prevents / protects against", "iri": "http://purl.obolibrary.org/obo/RO_0002599", "cues": ["prevent", "protect", "block", "abolish", "防止", "阻止"], "direction": "subject->object"},
-    "regulates": {"label": "regulates / modulates (direction unspecified)", "iri": "http://purl.obolibrary.org/obo/RO_0002211", "cues": ["regulat", "modulat", "control", "affect", "influence", "调控", "影响"], "direction": "subject->object"},
-    "correlated_with": {"label": "is correlated / associated with (no causal claim)", "iri": "http://semanticscience.org/resource/SIO_000001", "cues": ["correlat", "associat", "linked", "related to", "co-occur", "相关", "关联"], "direction": "symmetric"},
-    "not_associated_with": {"label": "shows no association / no significant effect", "iri": null, "cues": ["no significant", "not associated", "no association", "no effect", "did not", "not affect", "无显著", "无关"], "direction": "symmetric"},
-    "binds": {"label": "binds / interacts with", "iri": "http://purl.obolibrary.org/obo/RO_0002436", "cues": ["bind", "interact", "complex with", "结合", "相互作用"], "direction": "symmetric"},
-    "part_of": {"label": "is part of / located in", "iri": "http://purl.obolibrary.org/obo/BFO_0000050", "cues": ["part of", "component of", "located in", "localiz", "组成", "位于"], "direction": "subject->object"},
-    "has_property": {"label": "has property / has measured value", "iri": "http://semanticscience.org/resource/SIO_000223", "cues": ["is", "was", "has", "exhibit", "show", "measured", "reached", "achieve", "具有", "为"], "direction": "subject->object"},
-    "outperforms": {"label": "performs better than (on a stated metric)", "iri": null, "cues": ["outperform", "better than", "surpass", "exceed", "superior", "beats", "优于", "超过"], "direction": "subject->object"},
-    "comparable_to": {"label": "performs on par with", "iri": null, "cues": ["on par", "comparable", "similar to", "matches", "as well as", "相当", "持平"], "direction": "symmetric"},
-    "is_a": {"label": "is a kind of / is classified as", "iri": "http://www.w3.org/2000/01/rdf-schema#subClassOf", "cues": ["is a", "is an", "type of", "class of", "属于"], "direction": "subject->object"},
-    "requires": {"label": "requires / depends on", "iri": "http://purl.obolibrary.org/obo/RO_0002502", "cues": ["require", "depend", "necessary", "essential for", "需要", "依赖"], "direction": "subject->object"},
-    "produces": {"label": "produces / yields / synthesises", "iri": "http://purl.obolibrary.org/obo/RO_0003000", "cues": ["produce", "yield", "synthesi", "generat", "生成", "产生"], "direction": "subject->object"},
-    "used_for": {"label": "is used for / enables", "iri": "http://semanticscience.org/resource/SIO_000233", "cues": ["used for", "used to", "enable", "allow", "用于"], "direction": "subject->object"},
-    "other": {"label": "other relation; relation_text must say what", "iri": null, "cues": [], "direction": "subject->object"}
+    "increases": {
+      "label": "increases / upregulates / raises",
+      "iri": "http://purl.obolibrary.org/obo/RO_0002213",
+      "cues": [
+        "increase",
+        "increased",
+        "increases",
+        "upregulat",
+        "elevat",
+        "raise",
+        "enhance",
+        "promot",
+        "induce",
+        "boost",
+        "提高",
+        "增加",
+        "上调",
+        "促进"
+      ],
+      "direction": "subject->object"
+    },
+    "decreases": {
+      "label": "decreases / downregulates / lowers",
+      "iri": "http://purl.obolibrary.org/obo/RO_0002212",
+      "cues": [
+        "decrease",
+        "decreased",
+        "reduce",
+        "reduced",
+        "decline",
+        "downregulat",
+        "inhibit",
+        "suppress",
+        "attenuat",
+        "loss",
+        "降低",
+        "减少",
+        "下降",
+        "抑制",
+        "declined",
+        "decline of",
+        "loss of"
+      ],
+      "direction": "subject->object"
+    },
+    "causes": {
+      "label": "causes / leads to",
+      "iri": "http://purl.obolibrary.org/obo/RO_0002410",
+      "cues": [
+        "cause",
+        "caused",
+        "leads to",
+        "led to",
+        "results in",
+        "resulted in",
+        "drive",
+        "driven",
+        "导致",
+        "引起"
+      ],
+      "direction": "subject->object"
+    },
+    "prevents": {
+      "label": "prevents / protects against",
+      "iri": "http://purl.obolibrary.org/obo/RO_0002599",
+      "cues": [
+        "prevent",
+        "protect",
+        "block",
+        "abolish",
+        "防止",
+        "阻止"
+      ],
+      "direction": "subject->object"
+    },
+    "regulates": {
+      "label": "regulates / modulates (direction unspecified)",
+      "iri": "http://purl.obolibrary.org/obo/RO_0002211",
+      "cues": [
+        "regulat",
+        "modulat",
+        "control",
+        "affect",
+        "influence",
+        "调控",
+        "影响"
+      ],
+      "direction": "subject->object"
+    },
+    "correlated_with": {
+      "label": "is correlated / associated with (no causal claim)",
+      "iri": "http://semanticscience.org/resource/SIO_000001",
+      "cues": [
+        "correlat",
+        "associat",
+        "linked",
+        "related to",
+        "co-occur",
+        "相关",
+        "关联"
+      ],
+      "direction": "symmetric"
+    },
+    "not_associated_with": {
+      "label": "shows no association / no significant effect",
+      "iri": null,
+      "cues": [
+        "no significant",
+        "not associated",
+        "no association",
+        "no effect",
+        "did not",
+        "not affect",
+        "无显著",
+        "无关"
+      ],
+      "direction": "symmetric"
+    },
+    "binds": {
+      "label": "binds / interacts with",
+      "iri": "http://purl.obolibrary.org/obo/RO_0002436",
+      "cues": [
+        "bind",
+        "interact",
+        "complex with",
+        "结合",
+        "相互作用"
+      ],
+      "direction": "symmetric"
+    },
+    "part_of": {
+      "label": "is part of / located in",
+      "iri": "http://purl.obolibrary.org/obo/BFO_0000050",
+      "cues": [
+        "part of",
+        "component of",
+        "located in",
+        "localiz",
+        "组成",
+        "位于"
+      ],
+      "direction": "subject->object"
+    },
+    "has_property": {
+      "label": "has property / has measured value",
+      "iri": "http://semanticscience.org/resource/SIO_000223",
+      "cues": [
+        "exhibit",
+        "reached",
+        "achieve",
+        "has a value",
+        "具有"
+      ],
+      "direction": "subject->object"
+    },
+    "outperforms": {
+      "label": "performs better than (on a stated metric)",
+      "iri": null,
+      "cues": [
+        "outperform",
+        "better than",
+        "beats",
+        "superior to",
+        "优于"
+      ],
+      "direction": "subject->object"
+    },
+    "comparable_to": {
+      "label": "performs on par with",
+      "iri": null,
+      "cues": [
+        "on par",
+        "comparable",
+        "similar to",
+        "matches",
+        "as well as",
+        "相当",
+        "持平"
+      ],
+      "direction": "symmetric"
+    },
+    "is_a": {
+      "label": "is a kind of / is classified as",
+      "iri": "http://www.w3.org/2000/01/rdf-schema#subClassOf",
+      "cues": [
+        "is a",
+        "is an",
+        "type of",
+        "class of",
+        "属于"
+      ],
+      "direction": "subject->object"
+    },
+    "requires": {
+      "label": "requires / depends on",
+      "iri": "http://purl.obolibrary.org/obo/RO_0002502",
+      "cues": [
+        "require",
+        "depend",
+        "necessary",
+        "essential for",
+        "需要",
+        "依赖"
+      ],
+      "direction": "subject->object"
+    },
+    "produces": {
+      "label": "produces / yields / synthesises",
+      "iri": "http://purl.obolibrary.org/obo/RO_0003000",
+      "cues": [
+        "produce",
+        "yield",
+        "synthesi",
+        "generat",
+        "生成",
+        "产生"
+      ],
+      "direction": "subject->object"
+    },
+    "used_for": {
+      "label": "is used for / enables",
+      "iri": "http://semanticscience.org/resource/SIO_000233",
+      "cues": [
+        "used for",
+        "used to",
+        "enable",
+        "allow",
+        "用于"
+      ],
+      "direction": "subject->object"
+    },
+    "exceeds": {
+      "label": "is greater / more severe than (a stated quantity or result)",
+      "iri": null,
+      "cues": [
+        "exceed",
+        "more severe than",
+        "greater than",
+        "larger than",
+        "higher than",
+        "surpass",
+        "more relevant",
+        "超过",
+        "高于"
+      ],
+      "direction": "subject->object"
+    },
+    "differs_from": {
+      "label": "differs from (design, composition, value)",
+      "iri": "http://semanticscience.org/resource/SIO_000317",
+      "cues": [
+        "differ",
+        "different from",
+        "unlike",
+        "in contrast to",
+        "不同"
+      ],
+      "direction": "symmetric"
+    },
+    "measured_by": {
+      "label": "is measured / sampled / estimated with (method, instrument)",
+      "iri": "http://semanticscience.org/resource/SIO_000233",
+      "cues": [
+        "measured",
+        "measure",
+        "sampled",
+        "quantified",
+        "deployed",
+        "recorded",
+        "estimated using",
+        "测量",
+        "采用"
+      ],
+      "direction": "subject->object"
+    },
+    "consists_of": {
+      "label": "consists mainly of / is composed of",
+      "iri": "http://purl.obolibrary.org/obo/BFO_0000051",
+      "cues": [
+        "comprised of",
+        "composed of",
+        "consist",
+        "dominated by",
+        "由",
+        "组成"
+      ],
+      "direction": "subject->object"
+    },
+    "targets": {
+      "label": "targets / captures / acts on (intended scope)",
+      "iri": null,
+      "cues": [
+        "target",
+        "capture",
+        "aimed at",
+        "directed at",
+        "针对"
+      ],
+      "direction": "subject->object"
+    },
+    "depends_on": {
+      "label": "is based on / depends on (evidence, data, assumption)",
+      "iri": "http://purl.obolibrary.org/obo/RO_0002502",
+      "cues": [
+        "based on",
+        "rely on",
+        "relies on",
+        "depend",
+        "derived from",
+        "基于",
+        "依赖"
+      ],
+      "direction": "subject->object"
+    },
+    "occurs_in": {
+      "label": "occurs in / is observed in (place, time, population)",
+      "iri": "http://purl.obolibrary.org/obo/BFO_0000066",
+      "cues": [
+        "observed in",
+        "occur",
+        "found in",
+        "apparent in",
+        "present in",
+        "发生",
+        "出现"
+      ],
+      "direction": "subject->object"
+    },
+    "recommends": {
+      "label": "the authors recommend / call for (future work, action)",
+      "iri": null,
+      "cues": [
+        "should",
+        "must",
+        "need to",
+        "urgent need",
+        "recommend",
+        "future investigations",
+        "call for",
+        "应当",
+        "需要"
+      ],
+      "direction": "subject->object"
+    },
+    "attracts_attention": {
+      "label": "has drawn attention / interest of (community)",
+      "iri": null,
+      "cues": [
+        "sparked",
+        "interest",
+        "attention",
+        "concern",
+        "引起关注"
+      ],
+      "direction": "subject->object"
+    },
+    "other": {
+      "label": "other relation; relation_text must say what",
+      "iri": null,
+      "cues": [],
+      "direction": "subject->object"
+    }
   },
   "claim_types": {
     "finding": "Result the paper reports from its own data or experiments.",
@@ -51,7 +396,24 @@
     "not_reported": "The material does not report this item (used for questions the case asks that the paper does not answer).",
     "cannot_determine": "The material is unreadable, ambiguous or conflicting for this item."
   },
-  "entity_types": ["gene_or_protein", "chemical", "material", "organism", "cell_or_tissue", "disease_or_phenotype", "process", "method_or_model", "dataset", "metric", "quantity", "place", "population_or_group", "intervention", "concept", "other"],
+  "entity_types": [
+    "gene_or_protein",
+    "chemical",
+    "material",
+    "organism",
+    "cell_or_tissue",
+    "disease_or_phenotype",
+    "process",
+    "method_or_model",
+    "dataset",
+    "metric",
+    "quantity",
+    "place",
+    "population_or_group",
+    "intervention",
+    "concept",
+    "other"
+  ],
   "run_status": {
     "success": "All requested parts completed and every reported claim has located evidence.",
     "partial": "Some parts completed; the limits are listed in status_reason and limitations.",

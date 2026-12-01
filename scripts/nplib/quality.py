@@ -28,6 +28,9 @@ RULES = {
     "Q18_INFERENCE_WITHOUT_NOTE": ("warn", "indirect_inference evidence without inference_note"),
     "Q19_SOURCE_INCOMPLETE": ("warn", "source metadata lacks title, authors, year or an identifier"),
     "Q20_CONTRADICTED": ("error", "an evidence item is marked as contradicting the claim"),
+    "Q22_EVIDENCE_NOT_MINIMAL": ("info", "evidence span also carries another result; a shorter span would be minimal"),
+    "Q21_OWN_RESULT_TYPED_BACKGROUND": ("warn", "compares this paper's own result with cited work; typed comparison, "
+                                                "not background (corrected automatically)"),
 }
 
 REQUIRED = ["statement", "subject", "relation", "object", "claim_type", "certainty"]
@@ -115,6 +118,12 @@ def check_claim(c, vocab, para_text_of):
             ov = sum(1 for t in st_t if t in ev_t or t[:5] in ev_stems) / len(st_t)
             if ov < 0.4:
                 add("Q05_LOW_OVERLAP", round(ov, 2))
+        claim_pct = {n for n in tn.numbers(st)}
+        span_pct = re.findall(r"\d+(?:\.\d+)?\s*%", " ".join(spans))
+        extra = [x for x in span_pct if tn.numbers(x)[0] not in claim_pct]
+        if claim_pct and extra and len(span_pct) >= 2 and c.get("claim_type") != "comparison" and c.get(
+                "relation") not in ("exceeds", "outperforms", "comparable_to", "differs_from"):
+            add("Q22_EVIDENCE_NOT_MINIMAL", "evidence also states %s, which this claim does not use" % ", ".join(extra))
         nums = [n for n in tn.numbers(st) if not re.fullmatch(r"(19|20)\d{2}", n) or True]
         ev_nums = set(tn.numbers(" ".join(spans + paras)))
         miss = [n for n in nums if n not in ev_nums and n.rstrip("0").rstrip(".") not in
@@ -137,8 +146,10 @@ def check_claim(c, vocab, para_text_of):
         d = _dir(spans)
         if (rel == "increases" and d == "down") or (rel == "decreases" and d == "up"):
             add("Q12_RELATION_CUE_CONFLICT", {"relation": rel, "evidence_direction": d})
-        if any(CITE_RE.search(s) for s in spans) and c.get("claim_type") != "background":
+        if any(CITE_RE.search(s) for s in spans) and c.get("claim_type") not in ("background", "comparison"):
             add("Q13_CITE_THROUGH")
+        if own_result_vs_citation(c):
+            add("Q21_OWN_RESULT_TYPED_BACKGROUND", c.get("relation"))
     return issues
 
 
@@ -157,6 +168,26 @@ def dedupe(claims):
                 c["duplicate_of"] = other_id
                 break
         seen.append((c["claim_id"], key, toks))
+    # restatements: the same numbers with the same relation in another section (abstract vs discussion)
+    for i, c in enumerate(claims):
+        nums = set(tn.numbers(c.get("statement") or ""))
+        if not nums or c.get("duplicate_of"):
+            continue
+        sec = ((c.get("evidence") or [{}])[0] or {}).get("section")
+        for o in claims[:i]:
+            osec = ((o.get("evidence") or [{}])[0] or {}).get("section")
+            if o.get("relation") == c.get("relation") and nums == set(tn.numbers(o.get("statement") or "")) \
+                    and sec != osec:
+                c["restates"] = o["claim_id"]
+                break
+
+
+def own_result_vs_citation(c):
+    """True when a 'background' claim compares the paper's own result with cited work (should be comparison)."""
+    st = (c.get("statement") or "").lower()
+    return c.get("claim_type") == "background" and c.get("relation") in ("exceeds", "outperforms", "comparable_to",
+                                                                          "differs_from") and bool(re.search(
+        r"\b(our|the present|this study|estimated|we)\b", st))
 
 
 def support_status(c):
