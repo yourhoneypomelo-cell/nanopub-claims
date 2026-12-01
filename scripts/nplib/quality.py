@@ -33,6 +33,8 @@ RULES = {
                                                 "not background (corrected automatically)"),
     "Q23_NOT_SELF_CONTAINED": ("warn", "statement depends on context (we/our/this/these/it/such, or an acronym "
                                        "not spelled out); rewrite so it is understood without the paper"),
+    "Q28_UNDER_BUDGET": ("warn", "the scope holds more conclusions than the claims written so far; check that "
+                                 "every conclusion of the scope has at least one claim"),
     "Q24_SELF_REFERENCE": ("warn", "statement is framed as reporting ('the study shows', 'results indicate'); "
                                    "state the finding itself and keep the hedge in certainty"),
 }
@@ -229,6 +231,18 @@ def own_result_vs_citation(c):
     return c.get("claim_type") == "background" and c.get("relation") in ("exceeds", "outperforms", "comparable_to",
                                                                           "differs_from") and bool(re.search(
         r"\b(our|the present|this study|estimated|we)\b", st))
+
+
+def under_budget(claims, scope_paragraphs):
+    """Compare claim count with the conclusions-carrying sentences of the scope. Returns (claims, expected, ok)."""
+    from . import textnorm as tn
+    sents = 0
+    for text in scope_paragraphs:
+        for s in tn.sentences(text):
+            if tn.word_count(s) >= 6:
+                sents += 1
+    expected = max(2, round(sents * 0.6))
+    return len(claims), expected, len(claims) >= expected
 
 
 def support_status(c):
