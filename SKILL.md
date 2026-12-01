@@ -65,6 +65,18 @@ EOF
 Do this for each paragraph of the scope: show one paragraph, apply it, then the next. Never plan more than
 one paragraph before writing; the reply is cut off at 16k tokens and everything unwritten is lost.
 
+**Budget check.** A run may make about 20 tool calls. A wide scope (a whole results section, several
+subsections, a long list) holds more paragraphs than that: cover it in this order and reserve the last two
+calls for `finalize`:
+1. the first paragraph of the scope, then `apply`;
+2. the paragraph that states each key result (a table caption, "Table N", "Figure N", the sentence with
+   the headline number), then `apply` or `tables` + `apply`;
+3. only then further paragraphs, in order, until about call 18.
+
+**When call 16 comes, stop reading and run `finalize`.** A saved result with the main conclusions covered
+scores far better than a run cut off by the time limit with nothing saved. Do not use `check`, and do not
+run `finalize` more than twice.
+
 **Tables** (1 call, when the scope holds results tables): `python3 $S/np.py tables` lists table rows with a
 reference (`S1:p4.3#row`); claim a row with `{"from": "S1:p4.3#row", "statement": "...", "subject": "...",
 "object": "..."}`. Key numbers in these papers often live only in tables.
