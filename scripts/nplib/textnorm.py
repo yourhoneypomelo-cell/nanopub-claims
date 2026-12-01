@@ -67,7 +67,9 @@ def fix_ligature_splits(text):
         if left.lower() in keep_left or len(right) < 2:
             return m.group(0)
         return left + right
-    return _LIG_WORDS.sub(rep, text)
+    text = _LIG_WORDS.sub(rep, text)
+    # one-letter tails: "scientifi c", "speci c" are left after the word: join only known endings
+    return re.sub(r"\b([A-Za-z]{3,}(?:fi|fl))\s(c|cs|ce|ed|er|es|y|ly)\b", lambda m: m.group(1) + m.group(2), text)
 
 
 def dehyphenate(text):

@@ -298,6 +298,18 @@ def rows_of(kind, result, np_ids):
     return []
 
 
+def _desc_fields(desc):
+    """'for each assertion: id, verdict (a/b/c), evidence quote, page' -> ['id', 'verdict', 'evidence_quote', 'page']"""
+    if not desc or ("," not in desc and ";" not in desc):
+        return []
+    body = desc.split(":", 1)[1] if ":" in desc else desc
+    body = re.sub(r"\([^)]*\)", "", body)
+    parts = [p.strip(" .") for p in re.split(r"[,;]| and ", body) if p.strip(" .")]
+    if not (2 <= len(parts) <= 12) or any(len(p.split()) > 4 for p in parts):
+        return []
+    return [re.sub(r"\s+", "_", p.lower()) for p in parts]
+
+
 def fill(contract, result, np_ids):
     """Return ({field: value}, [missing paths]) for the top-level contract fields."""
     missing = []
@@ -313,8 +325,20 @@ def fill(contract, result, np_ids):
             continue
         if spec is None or isinstance(spec, str):
             desc = spec or ""
-            kind = _rows_for(name, desc, result, np_ids)
-            k = key_for(name, desc, g)
+            kind_by_name = _rows_for(name, "", result, np_ids)
+            kind = kind_by_name or _rows_for(name, desc, result, np_ids)
+            k = key_for(name, "", g) or key_for(name, desc, g)
+            if kind_by_name:
+                sub = _desc_fields(desc)
+                rows = rows_of(kind_by_name, result, np_ids)
+                if sub:
+                    spec_obj = {"type": "object", "properties": {f: {} for f in sub}}
+                    out[name] = [build(None, spec_obj, r["pool"], result, np_ids, missing, name + "[]") for r in rows]
+                    for row, r in zip(out[name], rows):
+                        row.setdefault("evidence", r["pool"].get("evidence"))
+                else:
+                    out[name] = [r["raw"] for r in rows]
+                continue
             if re.search(SINGLE_SOURCE, name, re.I) and result.get("sources"):
                 out[name] = dict(result["sources"][0].get("metadata") or {}, sha256=result["sources"][0].get(
                     "sha256"), file=result["sources"][0].get("file"), iri=result["sources"][0].get("iri"))

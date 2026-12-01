@@ -459,7 +459,7 @@ def build_document(source_id, path, workdir):
     if not pages:
         return doc
     alltext = " ".join(b["text"] for p in pages for b in p["blocks"])
-    splits = len(re.findall(r"(?:fi|fl) [a-z]{2,}", alltext)) - len(re.findall(r"(?:if|of)", alltext)) // 50
+    splits = len(re.findall(r"[a-z](?:fi|fl) [a-z]{1,}|\b(?:fi|fl) [a-z]{3,}", alltext))
     if splits >= 5:
         for p in pages:
             for b in p["blocks"]:
