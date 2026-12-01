@@ -35,6 +35,44 @@ def _index(work):
     return align.Index(docs)
 
 
+def _improve_hints(c, idx):
+    """Warnings turned into one concrete action each, so a weak model can act on them immediately."""
+    from nplib import textnorm as tn
+    hints = []
+    codes = {i["code"]: i for i in c.get("quality_issues", [])}
+    if "Q22_EVIDENCE_NOT_MINIMAL" in codes:
+        e = next((e for e in c["evidence"] if e.get("match") in ("exact", "fuzzy")), None)
+        p = idx.get(e["pid"]) if e else None
+        import re as _re
+        key_nums = {tn.numbers(x)[0] for x in _re.findall(r"\d+(?:\.\d+)?\s*%", c.get("statement") or "")} or \
+            set(tn.numbers(c.get("statement") or ""))
+        best = None
+        if p:
+            for si, s in enumerate(tn.sentences(p["text"]), 1):
+                for ci, cl in enumerate(tn.clauses(s)):
+                    cl_key = {tn.numbers(x)[0] for x in _re.findall(r"\d+(?:\.\d+)?\s*%", cl)} or set(tn.numbers(cl))
+                    if key_nums and key_nums <= cl_key and not (cl_key - key_nums):
+                        ref = "%s#%d%s" % (e["pid"], si, chr(97 + ci) if len(tn.clauses(s)) > 1 else "")
+                        if best is None or len(cl) < len(best[1]):
+                            best = (ref, cl)
+        hints.append("evidence carries a second number; cite the smaller clause %s" % best[0] if best else
+                     "evidence carries a second number; quote only the words for this claim's number "
+                     "({\"quote\": \"...\", \"pid\": \"%s\"})" % (e["pid"] if e else "<pid>"))
+    if "Q13_CITE_THROUGH" in codes:
+        hints.append("evidence cites other work [n]: if the claim is about that work use claim_type background "
+                     "and evidence_type citation; if it compares this paper's result with it use comparison")
+    if "Q23_NOT_SELF_CONTAINED" in codes:
+        hints.append("replace '%s' by what it refers to, so the statement stands alone" % codes[
+            "Q23_NOT_SELF_CONTAINED"].get("detail"))
+    if "Q24_SELF_REFERENCE" in codes:
+        hints.append("drop '%s' and state the finding itself; keep any hedge in certainty" % codes[
+            "Q24_SELF_REFERENCE"].get("detail"))
+    if "Q07_HEDGE_LOST" in codes:
+        hints.append("the evidence is hedged (%s): set certainty to hedged" % ", ".join(
+            codes["Q07_HEDGE_LOST"].get("detail") or []))
+    return hints
+
+
 def _add(a):
     """Save one batch (JSON object/list from a file or stdin) as the next draft_NN.json and check it at once."""
     from nplib import draftio
@@ -75,11 +113,15 @@ def _add(a):
         fz.bind_evidence(c, idx, vocab)
         c["quality_issues"] = quality.check_claim(c, vocab, idx.text_fn())
         c["support_status"] = quality.support_status(c)
-        report.append({"claim_id": c["claim_id"], "statement": c["statement"][:70], "support": c["support_status"],
-                       "evidence": [(e["match"], e.get("pid")) for e in c["evidence"]],
-                       "fix": [i["code"] for i in c["quality_issues"] if i["severity"] == "error"],
-                       **({"why": [e["not_found_reason"] for e in c["evidence"] if e.get("not_found_reason")]}
-                          if any(e.get("not_found_reason") for e in c["evidence"]) else {})})
+        row = {"claim_id": c["claim_id"], "statement": c["statement"][:70], "support": c["support_status"],
+               "evidence": [(e["match"], e.get("pid")) for e in c["evidence"]],
+               "fix": [i["code"] for i in c["quality_issues"] if i["severity"] == "error"]}
+        if any(e.get("not_found_reason") for e in c["evidence"]):
+            row["why"] = [e["not_found_reason"] for e in c["evidence"] if e.get("not_found_reason")]
+        hints = _improve_hints(c, idx)
+        if hints:
+            row["improve"] = hints
+        report.append(row)
     for ans in answers:
         ev = ans.get("evidence") or []
         ev = ev if isinstance(ev, list) else [ev]
