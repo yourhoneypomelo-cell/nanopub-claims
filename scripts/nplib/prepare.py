@@ -78,7 +78,10 @@ def run(input_dir, work, output):
         src = {"source_id": sid, "file": doc["original_path"], "format": doc["format"], "sha256": sha,
                "page_count": doc["page_count"], "paragraph_count": len(doc["paragraphs"]),
                "extraction": doc["extraction"], "metadata": meta.flatten(rec), "metadata_basis": rec,
-               "metadata_missing": meta.missing(rec), "iri": meta.source_iri(rec, sha)}
+               "metadata_missing": meta.missing(rec), "iri": meta.source_iri(rec, sha),
+               # text of non-PDF sources: lets finalize verify quotes of OCR/HTML/text without a page image
+               "text": (" ".join(p["text"] for p in doc["paragraphs"])[:60000]
+                        if doc["format"] != "pdf" else None)}
         if not doc["paragraphs"]:
             problems.append("%s (%s): no readable text: %s" % (sid, doc["original_path"],
                                                                 "; ".join(doc["extraction"].get("errors") or [])))

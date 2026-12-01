@@ -37,20 +37,54 @@ def find_rects(page, span):
     return [fitz.Rect(words[i][:4]) for i in idx]
 
 
-def render(claims, sources, output_dir, dpi=110):
-    """Write evidence/<evidence_id>.png for exact matches in PDF sources. Returns (written, skipped_reason)."""
+def render(claims, sources, output_dir, dpi=110, text_of=None):
+    """Write evidence/<evidence_id>.png for exact matches on PDF pages; verify quotes without a page image.
+
+    text_of(source_id) -> full extracted text of that source, for sources whose page cannot be searched
+    (scanned PDF without a text layer, OCR text, HTML): the quote is checked against that text instead and
+    marked page_verified=False with a note. Returns (written, skipped_reason)."""
     try:
         import fitz
     except ImportError:
         return [], "PyMuPDF not installed; no evidence screenshots"
     pdfs = {s["source_id"]: s for s in sources if s.get("format") == "pdf" and os.path.isfile(s.get("file") or "")}
-    if not pdfs:
-        return [], "no PDF source"
+    texts = {s["source_id"]: (s.get("text") or "") for s in sources} if text_of is None else {}
+    if text_of is not None:
+        texts = {s["source_id"]: text_of(s["source_id"]) or "" for s in sources if s.get("format") != "pdf"}
+    if not pdfs and not texts:
+        return [], "no source to check"
     out_dir = os.path.join(output_dir, "evidence")
     os.makedirs(out_dir, exist_ok=True)
     docs, written = {}, []
     for c in claims:
         for e in c.get("evidence") or []:
+            sid = e.get("source_id")
+            # a scanned PDF has no searchable page text: fall back to the OCR text of that source
+            if sid in pdfs and e.get("match") in ("exact", "fuzzy") and e.get("page"):
+                if sid not in docs:
+                    docs[sid] = fitz.open(pdfs[sid]["file"])
+                doc = docs[sid]
+                pages = [e["page"], e["page"] + 1, e["page"] - 1]
+                page_has_text = any(1 <= pg <= len(doc) and doc[pg - 1].get_text().strip() for pg in pages)
+                if not page_has_text:
+                    body = tn.compact(text_of(sid) if text_of else texts.get(sid, ""))
+                    if tn.compact(e.get("span") or "") and tn.compact(e["span"]) in body:
+                        e["page_verified"] = False
+                        e["screenshot_note"] = ("scanned PDF: quote verified against the OCR text; no page image")
+                    else:
+                        e["screenshot_note"] = "quote not found in the OCR text of this scan"
+                    continue
+            if e.get("source_id") in texts and not texts[e["source_id"]]:
+                continue
+            if e.get("source_id") in texts and e.get("span"):
+                if tn.compact(e["span"]) and tn.compact(e["span"]) in tn.compact(texts[e["source_id"]]):
+                    e["page_verified"] = False
+                    e["screenshot"] = None
+                    e["screenshot_note"] = ("source is not a PDF page (OCR/HTML/text): the quote was checked "
+                                            "against the extracted text, not a page image")
+                else:
+                    e["screenshot_note"] = "quote not found in the extracted text of this source"
+                continue
             if e.get("match") not in ("exact", "fuzzy") or e.get("source_id") not in pdfs or not e.get("page"):
                 continue
             sid = e["source_id"]

@@ -371,7 +371,7 @@ def run(work, output, draft_path=None):
     result = {
         "case_id": pack["case_id"], "run_status": run_status, "status_reason": reason,
         "task_summary": draft.get("task_summary") if isinstance(draft, dict) else None,
-        "sources": [{k: v for k, v in s.items()} for s in pack["sources"]],
+        "sources": [{k: v for k, v in s.items() if k != "text" or v} for s in pack["sources"]],
         "claims": claims, "answers": answers,
         "quality_summary": {"claims": n, "by_support_status": by_status, "issue_counts": issue_counts,
                             "rules": {k: {"severity": v[0], "test": v[1]} for k, v in quality.RULES.items()},
@@ -389,7 +389,8 @@ def run(work, output, draft_path=None):
         "skill": {"name": "nanopub-claims", "version": "1.0.0", "vocab_version": vocab["version"]},
     }
     try:
-        shots, why = snapshot.render(claims + answers, pack["sources"], output)
+        docs_by_sid = {s["source_id"]: docs[i] for i, s in enumerate(pack["sources"]) if i < len(docs)}
+        shots, why = snapshot.render(claims + answers, pack["sources"], output, text_of=lambda sid: " ".join(p["text"] for p in (docs_by_sid.get(sid) or {}).get("paragraphs", [])))
     except Exception as e:  # screenshots are a convenience; never fail the run for them
         shots, why = [], "screenshot error: %s" % str(e)[:200]
     result["exports"]["evidence_screenshots"] = {"count": len(shots), "dir": "evidence/" if shots else None,
