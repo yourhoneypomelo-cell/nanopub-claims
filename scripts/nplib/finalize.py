@@ -105,6 +105,12 @@ def bind_evidence(c, index, vocab):
             e = {"quote": e}
         quote = tn.collapse(e.get("quote") or e.get("text") or e.get("span") or "")
         hint = e.get("pid") or e.get("paragraph_id") or e.get("location")
+        tref = e.get("table_ref")
+        if tref:
+            tpid, _, _ = str(tref).partition("#")
+            tp = index.get(tpid.strip())
+            if tp:
+                quote, hint = tn.collapse(tp["text"]), tpid.strip()
         ref = e.get("clause") or e.get("ref") or e.get("sentence_ref")
         if ref and "#" in str(ref):
             rpid, rpart = str(ref).split("#", 1)

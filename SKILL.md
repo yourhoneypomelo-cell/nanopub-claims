@@ -12,8 +12,8 @@ output contract and write TriG/JSON-LD/CSV. **The scripts never invent content.*
 ## Rules for this run (64 requests, 900 s, 16k tokens per reply)
 
 - Follow the steps below in order. About 12-20 tool calls in total.
-- **Never write more than 8 claims in one tool call.** Long replies are cut off and the run is lost.
-  Send claims in batches with `np.py add` (step 3).
+- **Write claims a paragraph at a time with `np.py apply`** (step 2), never a long hand-written JSON block:
+  long replies are cut off at 16k tokens and everything unwritten is lost.
 - Do not read this skill's source code and do not edit files in `/app/work`. Pages, cross-page
   paragraphs, ligatures and hyphenation are handled by the scripts.
 - Use only the case material. No outside knowledge, even when you are sure.
@@ -47,35 +47,30 @@ which paragraph, which questions). Then read the file that fits the task:
 heading id prints the paragraph after it. `np.py find "words"` searches the paper. `candidates.md` lists
 likely claim sentences of the whole paper when the scope is "the main conclusions".
 
-**Work one paragraph at a time.** `np.py show S1:p1.6 S1:p14.5` prints only the first paragraph, as
-numbered sentences and clauses (`(5a)`, `(5b)`), and tells you which one comes next. Write that
-paragraph's claims with `add` straight away, then show the next one. Keep your thinking short: one line
-per sentence, then write. Never plan the claims of more than one paragraph before calling `add`; the
-reply is cut off at 16k tokens and everything unwritten is lost.
+**Reading a paragraph** (1 call): `python3 $S/np.py show <pid>` prints the paragraph's sentences, clauses
+(`5a`, `5b`) and CLAIM STUBS: one line per claim-sized piece.
 
-**Cite evidence by reference, do not copy it.** Use `{"clause": "S1:p1.6#5b"}` for clause b of sentence 5,
-or `{"clause": "S1:p1.6#5"}` for the whole sentence. The script fills in the exact words. Pick the
-smallest clause that alone supports the claim.
-
-`show` also prints **CLAIM STUBS**: one line per claim-sized piece of the paragraph. Turn those lines into
-claims right away (fill in statement, subject, relation, object, and cite that piece's clause reference)
-with `np.py add`; do not show or analyse more paragraphs first. If a piece is marked LONG, split it yourself.
-
-**3. Write in batches** (1 call per batch of at most 8 items)
+**Writing the claims of that paragraph** (1 call): send `apply` one line per stub: the clause reference and,
+when the stub is not already a sentence, its subject and object. Everything else is filled in by the script
+(statement = the cited words, relation and certainty guessed, quote taken verbatim).
 
 ```bash
-python3 $S/np.py add - <<'EOF'
-{"claims": [ ...up to 8 claims... ]}
+python3 $S/np.py apply - <<'EOF'
+{"claims": [{"from": "S1:p1.6#5a"}, {"from": "S1:p1.6#5b"}, {"from": "S1:p1.6#6b", "subject": "...", "object": "..."}]}
 EOF
 ```
 
-`add` saves the batch and checks it at once: each claim comes back with `support`, `fix` codes, and
-`improve` hints (a smaller clause to cite, the right claim type, what a warning means). Act on `improve`
-once; if a second attempt still fails, leave the item and go on — the run's time is worth more.
-- To fix a claim, add it again with the same `claim_id` (it replaces the old one).
-- To drop one: `{"remove": ["C05"]}`.
-- Answers go in the same way: `{"answers": [...]}`. In an answer, quote the sentence that states the value
-  (clause reference), not a hand-built description of a table cell: a quoted cell is not in the PDF text.
+Do this for each paragraph of the scope: show one paragraph, apply it, then the next. Never plan more than
+one paragraph before writing; the reply is cut off at 16k tokens and everything unwritten is lost.
+
+**Tables** (1 call, when the scope holds results tables): `python3 $S/np.py tables` lists table rows with a
+reference (`S1:p4.3#row`); claim a row with `{"from": "S1:p4.3#row", "statement": "...", "subject": "...",
+"object": "..."}`. Key numbers in these papers often live only in tables.
+
+**3. Answers and other batches** (only for qa/verify items, 1 call): `np.py add` takes an `answers` list
+(or a list of claims you prefer to write in full). Each item comes back with `support`, `fix` codes and
+`improve` hints; act on a hint once, then move on. `{"remove": ["C05"]}` drops a claim. In an answer, quote
+the sentence that states the value (clause reference), not a hand-written description of a table cell.
 
 **4. Finalize** (1 call)
 

@@ -10,6 +10,7 @@
 """
 import argparse
 import glob
+import re
 import json
 import os
 import sys
@@ -111,7 +112,7 @@ def _add(a):
     os.makedirs(a.work, exist_ok=True)
     existing = draftio.load(a.work)[0]["claims"]
     used = {str(c.get("claim_id")) for c in existing if c.get("claim_id")}
-    k = len(existing)
+    k = max([int(re.sub("[^0-9]", "", str(c.get("claim_id"))) or 0) for c in existing] + [0]) + 1
     for row in (data.get("claims", []) if isinstance(data, dict) else data):
         if isinstance(row, dict) and not row.get("claim_id") and "statement" in row:
             k += 1
@@ -164,9 +165,161 @@ def _add(a):
     return 0
 
 
+def _stdin_payload(args):
+    """A weak model may forget the `-` after `add` and write the JSON into a pipe (`add <<EOF ...`), where it
+    would be silently ignored. If no file argument is given and stdin carries the JSON, use it."""
+    if args:
+        return args[0]
+    try:
+        buf = sys.stdin.read()
+    except Exception:
+        return "-"
+    return buf if buf.strip() else "-"
+
+
+def _guarded_work(a):
+    """Editing pack.json / doc_*.json breaks every later quote check. Report it and restore the file."""
+    import shutil
+    g = os.path.join(a.work, ".guard")
+    os.makedirs(g, exist_ok=True)
+    fixed = []
+    for name in ["pack.json"] + [n for n in os.listdir(a.work) if n.startswith("doc_") and n.endswith(".json")]:
+        cur = os.path.join(a.work, name)
+        snap = os.path.join(g, name)
+        if not os.path.isfile(cur):
+            continue
+        if not os.path.isfile(snap):
+            shutil.copyfile(cur, snap)
+        elif open(cur, "rb").read() != open(snap, "rb").read():
+            shutil.copyfile(snap, cur)
+            fixed.append(name)
+    return fixed
+
+
+def _stub_lines(pid, index, vocab):
+    from nplib import textnorm as tn
+    p = index.get(pid)
+    if not p:
+        return []
+    rows = []
+    for i, s in enumerate(tn.sentences(p["text"]), 1):
+        cl = tn.clauses(s)
+        pieces = [(str(i), s)] if len(cl) == 1 else [("%d%s" % (i, chr(97 + j)), c) for j, c in enumerate(cl)]
+        for ref, piece in pieces:
+            if tn.word_count(piece) < 5:
+                continue
+            rows.append((ref, piece))
+    return rows
+
+
+def _apply(a, edits):
+    """Deterministic claim writer for a lazy model: each edit cites a clause and gives only the parts that
+    need judgement. statement defaults to the cited words; relation/claim_type are guessed from them."""
+    from nplib import draftio, textnorm as tn, finalize as fz
+    vocab = fz.load_vocab()
+    fixed = _guarded_work(a)
+    idx = _index(a.work)
+    os.makedirs(a.work, exist_ok=True)
+    existing = draftio.load(a.work)[0]["claims"]
+    used = {str(c.get("claim_id")) for c in existing if c.get("claim_id")}
+    k = max([int(re.sub("[^0-9]", "", str(c.get("claim_id"))) or 0) for c in existing] + [0]) + 1
+    made, problems = [], []
+    for ed in edits:
+        if not isinstance(ed, dict):
+            continue
+        ref = str(ed.get("from") or ed.get("clause") or ed.get("ref") or "")
+        pid, _, part = ref.partition("#")
+        p = idx.get(pid.strip())
+        text = tn.clause_ref_text(p["text"], part) if p and part else None
+        if not text:
+            problems.append({"ref": ref, "problem": "no such clause; run np.py show <pid> to see refs"})
+            continue
+        stmt = tn.collapse(ed.get("statement") or text).strip(" ,;")
+        stmt = re.sub(r"^(the|this|these|our|we)\s+(study|paper|analysis|results?)\s+(show|shows|showed|found|found that|"
+                      r"indicate[s]?|suggest[s]?|demonstrate[s]?|report[s]?)\s+(that\s+)?", "", stmt, flags=re.I)
+        stmt = stmt[:1].upper() + stmt[1:]
+        if stmt and not stmt.endswith((".", "%", "。")) and not re.search(r"\d$", stmt):
+            stmt += "."
+        subj = ed.get("subject") or (tn.sentences(text)[0][:60] if text else "")
+        rel = ed.get("relation") or ""
+        if not rel:
+            probe = map_relation_text_(text, vocab)
+            if not probe:
+                probe = "not_associated_with" if tn.has_any(text, tn.NEGATIONS) else "has_property"
+            rel = probe
+        obj = ed.get("object") or ""
+        if not obj:
+            obj = ""
+        ct = ed.get("claim_type") or ("recommends" if rel == "recommends" else
+                                      "quantitative_finding" if tn.numbers(text) else "finding")
+        row = {"statement": stmt, "subject": subj, "relation": rel, "object": obj or "(as stated in the paper)",
+               "claim_type": ct, "certainty": ed.get("certainty") or ("hedged" if tn.has_any(text, tn.HEDGES)
+                                                                     else "asserted"),
+               "qualifiers": ed.get("qualifiers") or [], "evidence": [{"clause": ref}]}
+        if obj == "(as stated in the paper)":
+            row["object"] = re.sub(r"^(the|a|an)\s+", "", (tn.sentences(text)[0][:40] if text else "stated"))
+        while "C%02d" % k in used:
+            k += 1
+        row["claim_id"] = "C%02d" % k
+        used.add(row["claim_id"])
+        k += 1
+        made.append(row)
+    if not made:
+        print(json.dumps({"saved": False, "problems": problems, "guard_restored": fixed}, ensure_ascii=False, indent=1))
+        return 2
+    n = len(draftio.parts(a.work)) + 1
+    path = os.path.join(a.work, "draft_%02d.json" % n)
+    while os.path.exists(path):
+        n += 1
+        path = os.path.join(a.work, "draft_%02d.json" % n)
+    with open(path, "w", encoding="utf-8") as f:
+        json.dump({"claims": made}, f, ensure_ascii=False, indent=1)
+    vocab_ok = vocab
+    rep = []
+    for raw_c in made:
+        c = fz.normalise_claim(raw_c, 1, vocab_ok)
+        fz.bind_evidence(c, idx, vocab_ok)
+        from nplib import quality
+        c["quality_issues"] = quality.check_claim(c, vocab_ok, idx.text_fn())
+        rep.append({"claim_id": c["claim_id"], "support": quality.support_status(c),
+                    "evidence": [(e["match"], e.get("pid")) for e in c["evidence"]],
+                    "fix": [i["code"] for i in c["quality_issues"] if i["severity"] == "error"]})
+    print(json.dumps({"saved": os.path.basename(path), "claims_added": len(made), "check": rep, "problems": problems,
+                      "guard_restored": fixed,
+                      "next": "call apply again for the next paragraph, then np.py tables, then np.py finalize"},
+                     ensure_ascii=False, indent=1))
+    return 0
+
+
+def _tables(a):
+    """List table rows as text with a clause-style reference, so numbers that only live in a table can be
+    claimed without hand-building a quote."""
+    idx = _index(a.work)
+    import json as _j
+    out = []
+    for p in idx.paras:
+        para = p[0]
+        t = para["text"]
+        if para["kind"] in ("body", "fragment") and len(__import__("re").findall(r"\d", t)) >= 6 and \
+                __import__("re").search(r"(\b\d+(?:\.\d+)?\s+){3,}", t):
+            out.append({"ref": "%s#row" % para["pid"], "page": para["page"], "text": tn_compact_display(t)})
+    return _j.dumps({"tables": out[:40], "how": "add a claim with \"evidence\": [{\"table_ref\": \"S1:p4.3#row\"}] "
+                                              "for one of these rows"}, ensure_ascii=False, indent=1)
+
+
+def tn_compact_display(t):
+    return " ".join(t.split())[:300]
+
+
+def map_relation_text_(text, vocab):
+    from nplib import quality
+    return quality.map_relation_text(text, vocab) if hasattr(quality, "map_relation_text") else None
+
+
 def main(argv=None):
     ap = argparse.ArgumentParser(description="nanopub-claims")
-    ap.add_argument("cmd", choices=["prepare", "find", "show", "locate", "add", "check", "finalize", "verify"])
+    ap.add_argument("cmd", choices=["prepare", "find", "show", "locate", "add", "apply", "tables", "check", "finalize",
+                                    "verify"])
     ap.add_argument("args", nargs="*")
     ap.add_argument("--input")
     ap.add_argument("--work")
@@ -254,6 +407,18 @@ def main(argv=None):
                 print("NEXT: write the claims of this paragraph now with `np.py add` (at most 8 per call).")
         else:
             print(json.dumps(idx.locate(q), ensure_ascii=False, indent=2))
+        return 0
+    if a.cmd == "apply":
+        raw = sys.stdin.read() if (not a.args or a.args[0] == "-") else open(a.args[0], encoding="utf-8-sig").read()
+        try:
+            data = json.loads(raw)
+        except Exception as e:
+            print(json.dumps({"saved": False, "error": "not valid JSON: %s" % str(e)[:150]}))
+            return 2
+        edits = data.get("claims") if isinstance(data, dict) else data
+        return _apply(a, edits or [])
+    if a.cmd == "tables":
+        print(_tables(a))
         return 0
     if a.cmd == "add":
         return _add(a)
