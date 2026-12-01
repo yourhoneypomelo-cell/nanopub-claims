@@ -27,6 +27,8 @@ rules marked *critical* make it `not_supported`.
 | Q19_SOURCE_INCOMPLETE | warn | the evidence's source lacks title, authors, year or an identifier |
 | Q20_CONTRADICTED | error | an evidence item has stance `contradicts` |
 | Q21_OWN_RESULT_TYPED_BACKGROUND | warn, auto-corrected | a `background` claim compares the paper's own result (our / the present / estimated) with cited work using exceeds / outperforms / comparable_to / differs_from; finalize retypes it `comparison` and logs it |
+| Q23_NOT_SELF_CONTAINED | warn | the statement starts with or contains a context word (this / these / it / they / we / our, "this decline") or an acronym that is not spelled out in it or its subject/object (decontextualisation, Choi et al. TACL 2021; AIDA "Independent", Kuhn et al. 2013) |
+| Q24_SELF_REFERENCE | warn | the statement reports instead of stating ("The study shows ...", "Results indicate ..."); AIDA "Absolute" and SciClaims (2025) "no self-reference" |
 | Q22_EVIDENCE_NOT_MINIMAL | info | the evidence span holds two or more percentages and one of them is not in the claim (skipped for comparisons); a shorter span would be minimal |
 
 `info` rules never change support status or confidence. Claims that restate an earlier claim's numbers in

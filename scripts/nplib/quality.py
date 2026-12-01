@@ -31,7 +31,26 @@ RULES = {
     "Q22_EVIDENCE_NOT_MINIMAL": ("info", "evidence span also carries another result; a shorter span would be minimal"),
     "Q21_OWN_RESULT_TYPED_BACKGROUND": ("warn", "compares this paper's own result with cited work; typed comparison, "
                                                 "not background (corrected automatically)"),
+    "Q23_NOT_SELF_CONTAINED": ("warn", "statement depends on context (we/our/this/these/it/such, or an acronym "
+                                       "not spelled out); rewrite so it is understood without the paper"),
+    "Q24_SELF_REFERENCE": ("warn", "statement is framed as reporting ('the study shows', 'results indicate'); "
+                                   "state the finding itself and keep the hedge in certainty"),
 }
+
+# Decontextualisation (Choi et al., TACL 2021) and AIDA "Independent" (Kuhn et al., ESWC 2013):
+# a claim must be understood without the surrounding text.
+CONTEXT_WORDS = re.compile(r"^(this|these|those|such|it|they|its|their|the latter|the former|here|there)\b|"
+                           r"\b(we|our|us)\b|\b(this|these) (decline|effect|result|finding|study|work|method|"
+                           r"model|approach|increase|decrease|trend|pattern|observation|value|difference)\b", re.I)
+# AIDA "Absolute" and SciClaims "no self-reference": the claim is the finding, not a report about it
+SELF_REF = re.compile(r"^(the|this|our)\s+(study|paper|analysis|work|authors?|results?|data|findings?)\s+"
+                      r"(show|shows|showed|indicate|indicates|demonstrate|demonstrates|suggest|suggests|reveal|"
+                      r"reveals|found|find|finds|report|reports|document|documents)\b|^(it is|it was) (shown|found)",
+                      re.I)
+ACRONYM = re.compile(r"\b([A-Z]{2,6}s?)\b")
+COMMON_ACRONYMS = {"DNA", "RNA", "USA", "UK", "EU", "PCR", "CI", "SD", "SE", "GPU", "CPU", "BLEU", "ROUGE", "HIV",
+                   "COVID", "WHO", "NASA", "ICU", "BMI", "MRI", "CT", "UV", "IR", "NMR", "AI", "ML", "OR", "HR",
+                   "RR", "GDP", "CO2", "PM", "API", "URL", "PDF", "ID", "IQ", "LLM", "NLP"}
 
 REQUIRED = ["statement", "subject", "relation", "object", "claim_type", "certainty"]
 COMPOUND_RE = re.compile(r"\b(whereas|while|but also|as well as|respectively|in addition|moreover)\b|;|，并且|同时|而且",
@@ -102,6 +121,19 @@ def check_claim(c, vocab, para_text_of):
                        r"lead[s]?|outperform(s|ed)?|correlate[sd]?|bind[s]?|require[sd]?)\b", st, re.I)
     if COMPOUND_RE.search(st) or len(verbs) >= 3:
         add("Q03_COMPOUND_CLAIM")
+    m = CONTEXT_WORDS.search(st)
+    if m and c.get("claim_type") not in ("method",):
+        add("Q23_NOT_SELF_CONTAINED", m.group(0))
+    else:
+        defined = set(ACRONYM.findall(" ".join([c.get("subject") or "", c.get("object") or ""])))
+        for ac in ACRONYM.findall(st):
+            base = ac.rstrip("s")
+            if base not in COMMON_ACRONYMS and ac not in defined and not re.search(
+                    r"\(%s\)|%s \(" % (re.escape(ac), re.escape(ac)), st):
+                add("Q23_NOT_SELF_CONTAINED", "acronym %s not spelled out" % ac)
+                break
+    if SELF_REF.search(st):
+        add("Q24_SELF_REFERENCE", SELF_REF.search(st).group(0))
     spans = [e.get("span") or "" for e in located]
     paras = [para_text_of(e.get("pid")) or "" for e in located]
     for e in located:

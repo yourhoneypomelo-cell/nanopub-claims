@@ -1,6 +1,6 @@
 ---
 name: nanopub-claims
-description: Read a scientific paper (PDF, text, HTML/XML) and produce evidence-bound results - atomic nanopublication assertions, answers to questions, or verdicts on given claims. Every item gets a verbatim evidence quote with a verified page and paragraph, a controlled subject-relation-object triple, source metadata (title, authors, year, DOI/arXiv, version, sha256) and rule-based checks for wrong numbers, lost hedges or negation. Writes result.json in the case's output contract plus nanopublication TriG, JSON-LD, CSV and highlighted evidence screenshots. Use for claim extraction, evidence binding, claim verification, research QA with evidence, provenance and nanopub export.
+description: "Use for any task on a research paper (PDF/text): split conclusions into atomic assertions or nanopublications, answer questions with evidence, verify given claims, record provenance. Run it first: scripts extract the text with page and paragraph ids, bind each item to a verbatim quote on a verified page, check numbers, hedges and negation, and write result.json in the case's output contract plus TriG/JSON-LD/CSV and evidence screenshots. Never invents content."
 ---
 
 # nanopub-claims
@@ -106,6 +106,18 @@ clause).
 
 Keep background sentences in scope as claims but typed `background`: the reviewer then sees they are not
 presented as the paper's findings.
+
+**Check each statement before you send it** (AIDA nanopublication sentences, Kuhn et al. 2013; SciClaims 2025):
+
+| Rule | Bad | Good |
+| --- | --- | --- |
+| States the finding, not a report about it | "The study shows that biomass declined by 76%." | "Flying insect biomass in 63 German protected areas declined by 76% over 27 years." |
+| Understood without the paper: no we / our / this / it, acronyms spelled out | "This decline is apparent regardless of habitat type." | "The decline in flying insect biomass is apparent regardless of habitat type." |
+| One fact; keep its conditions (place, time, dose, population, dataset) | "Biomass declined 76% seasonally and 82% in mid-summer." | two claims, one per number |
+| Hedge goes to `certainty`, not dropped | "Insect loss provokes cascading effects." (paper: "is expected to") | same words + `certainty: hedged` |
+
+`add` flags breaks of these rules as `Q23_NOT_SELF_CONTAINED` and `Q24_SELF_REFERENCE`: rewrite the
+statement and add it again with the same `claim_id`.
 
 Answer to a question, or verdict on an assertion (`question_id` = the id in case.json):
 
