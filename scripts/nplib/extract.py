@@ -486,6 +486,10 @@ def load_pdf(path, workdir):
         except Exception as e:
             errors.append("ocr: %s" % str(e)[:200])
             return None, meta, {"backend": None, "errors": errors, "ocr": False}
+    # page-1 header/footer lines often carry the DOI, journal and year; keep them for metadata before the
+    # running-header pass removes them from the text
+    if pages:
+        meta["page1_lines"] = [tn.collapse(b["text"])[:300] for b in pages[0]["blocks"][:4] + pages[0]["blocks"][-4:]]
     removed = _strip_running(pages)
     for p in pages:
         p["blocks"] = _merge_blocks(p["blocks"])

@@ -76,7 +76,11 @@ def dehyphenate(text):
     """Join words split across lines (``exam-\\nple`` -> ``example``) and unwrap lines."""
     text = clean(text).replace("\r", "")
     text = re.sub(r"([a-z])-\n([a-z])", r"\1\2", text)
+    # a line break or a stray space between two CJK characters is not a word space in Chinese text
+    text = re.sub("(?<=[　-〿一-鿿＀-￯])[ \t]*\n[ \t]*(?=[　-〿一-鿿＀-￯])",
+                  "", text)
     text = re.sub(r"[ \t]*\n[ \t]*", " ", text)
+    text = re.sub("(?<=[一-鿿]) (?=[一-鿿])", "", text)
     return re.sub(r"[ \t]{2,}", " ", text).strip()
 
 

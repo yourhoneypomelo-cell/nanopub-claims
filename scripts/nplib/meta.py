@@ -95,7 +95,9 @@ def _clean_author_line(line):
     line = re.sub(r"\{[^}]*\}@\S+|\S+@\S+|\(version \d+\)", " ", line, flags=re.I)
     line = re.sub(r"\b(microsoft|google|meta|university|institute|department|laboratory|college|school|"
                   r"corporation|inc\.?|ltd\.?|research)\b.*$", "", line, flags=re.I)
-    line = re.sub(r"[\d*†‡§¶∗#]+(?=\s|,|$)", "", line)
+    line = re.sub(r"[\d*†‡§¶∗#☯✉]+(?=\s|,|$)", "", line)
+    line = re.sub(r"\s{2,}.*$", "", line) if re.search(r"\S\s{3,}\S", line) else line
+    line = re.sub(r"^(email|e-mail|correspondence|edited by|reviewed by)\s*:.*$", "", line, flags=re.I)
     line = re.sub(r"\s*(\(|\[)?\s*(corresponding|equal contribution).*$", "", line, flags=re.I)
     if "," in line or " and " in line or ";" in line:
         names = re.split(r",\s*|\s+and\s+|;\s*", line)
@@ -108,7 +110,14 @@ def _clean_author_line(line):
                 names.append(" ".join(cur)); cur = []
         if cur:
             names.append(" ".join(cur))
-    names = [n.strip(" .*") for n in names if n.strip(" .*")]
+    names = [re.sub(r"(?<=[a-zà-ɏ])ID$", "", n.strip(" .*")) for n in names if n.strip(" .*")]
+    names = [n for n in names if not re.search(r"\b(originally|published|revised|received|accepted|version|"
+                                              r"preprint|submitted|draft|copyright|department|university|"
+                                              r"going|where|what|how|why|edited|reviewed|framework|full|"
+                                              r"author|authors|open|access|review|article|on|in|of|the|for|"
+                                              r"group|interaction|technology|january|february|march|april|may|"
+                                              r"june|july|august|september|october|november|december)\b",
+                                              n, re.I)]
     good = [n for n in names if 1 < len(n.split()) <= 5 and re.match(r"^[A-ZÀ-ɏ]", n)
             and not re.search(r"(univ|institut|depart|laborator|college|school|@|\bthe\b|http|github)", n, re.I)]
     return good
@@ -139,11 +148,14 @@ def guess(doc, case=None, case_entry=None):
     # 2) identifiers in the text of the first pages
     stamps = [{"pid": "%s:p%d.stamp" % (doc.get("source_id", "S1"), st["page"]), "page": st["page"], "kind": "body",
                "text": st["text"]} for st in (meta.get("side_stamps") or [])]
+    stamps += [{"pid": "%s:p1.header" % doc.get("source_id", "S1"), "page": 1, "kind": "body", "text": t}
+               for t in (meta.get("page1_lines") or [])]
     for p in stamps + front + paras[-40:]:
         t = re.sub(r"(10\.\d{4,9}/\S*?[./-])\s+(?=[a-z0-9])", lambda g: g.group(1), tn.clean(p["text"]))
         m = DOI_RE.search(t)
         if m and p["kind"] != "reference" and (p["page"] <= 2 or not re.search(r"\(\d{4}\)|et al", t)):
-            _set(rec, "doi", m.group(1).rstrip("."), p["pid"], "high" if p["page"] <= 2 else "medium")
+            doi = re.sub(r"\.(t|g|s|e)\d{3}$", "", m.group(1).rstrip("."))  # PLOS table/figure DOIs
+            _set(rec, "doi", doi, p["pid"], "high" if p["page"] <= 2 else "medium")
         m = ARXIV_RE.search(t) or ARXIV_OLD_RE.search(t)
         if m and p["page"] <= 2:
             _set(rec, "arxiv_id", m.group(1), p["pid"], "high")
@@ -179,10 +191,17 @@ def guess(doc, case=None, case_entry=None):
     # 4) page-1 typography: the title is the block with the largest font; authors sit between it and the abstract
     fp = [p for p in first_page if p.get("max_size")]
     if fp:
+        # journal banners ("PLOS CLIMATE", "RESEARCH ARTICLE") are large but are not titles: drop all-caps
+        # blocks of 1-3 words and blocks that are only a journal or section name
+        banner = re.compile(r"^(plos|nature|science|cell|elife|peerj|frontiers|bmc|mdpi|ieee|acs|research article|"
+                            r"original article|review article|letter|essay|perspective|open access)\b[\w ]{0,25}$",
+                            re.I)
         cands = [p for p in fp[:25] if 2 <= tn.word_count(p["text"]) <= 40
                  and not re.search(r"(arxiv:|journal|vol\.|issn|doi\.org|open access|received|copyright|"
                                    r"preprint|proceedings|http|provided proper attribution|licen[cs]e)",
-                                   p["text"], re.I)]
+                                   p["text"], re.I)
+                 and not banner.match(tn.collapse(p["text"]))
+                 and not (tn.collapse(p["text"]).isupper() and tn.word_count(p["text"]) <= 3)]
         if cands:
             top = max(cands, key=lambda p: (p["max_size"], -fp.index(p)))
             body_sizes = [p.get("size") for p in fp if p.get("size")]
@@ -209,6 +228,26 @@ def guess(doc, case=None, case_entry=None):
                         names += [n for n in got if n not in names]
                     elif names and tn.word_count(p["text"]) > 25:
                         break
+                # authors may also sit in side-by-side blocks below the title that come later in reading
+                # order (ACL/IEEE two-column first pages): take short blocks between title and abstract by y
+                tb = top.get("bbox")
+                abs_y = min([p["bbox"][1] for p in first_page if p.get("bbox") and re.match(
+                    r"^\s*(abstract|摘\s*要)\b", p["text"], re.I)] or [10 ** 6])
+                if tb:
+                    for p in first_page:
+                        bb = p.get("bbox")
+                        if not bb or p is top or bb[1] <= tb[3] - 1 or bb[1] >= abs_y or tn.word_count(p["text"]) > 40:
+                            continue
+                        raw = tn.collapse(p["text"])
+                        # only blocks shaped like an author entry: name + affiliation/email, no sentence prose
+                        if not re.search(r"@|universit|institut|department|laborator|school|college|research|"
+                                         r"centre|center|\d\s*,|\*|∗|†", raw, re.I):
+                            continue
+                        if re.search(r"[a-z]{3,}\s+[a-z]{3,}\s+[a-z]{3,}\s+[a-z]{3,}", raw.split("@")[0]) and \
+                                not re.search(r"universit|institut|department", raw, re.I):
+                            continue
+                        got = _clean_author_line(tn.collapse(p["text"].split("\n")[0]))
+                        names += [n for n in got if n not in names]
                 if names:
                     _set(rec, "authors", names, "%s..%s (blocks after title)" % (top["pid"], first_page[
                         min(len(first_page) - 1, i0 + 1)]["pid"]), "medium")
@@ -258,7 +297,19 @@ def guess(doc, case=None, case_entry=None):
                 if len(names) >= 1:
                     _set(rec, "authors", names, p["pid"], "low")
                     break
+    for p in stamps:
+        m = re.search(r"(proceedings of [^,]{5,160}?|conference|workshop|symposium)[^.]{0,200}?\b((?:19|20)\d{2})\b",
+                      p["text"], re.I) or re.search(r"(©|\(c\)|c⃝|copyright)\s*((?:19|20)\d{2})", p["text"], re.I)
+        if m:
+            _set(rec, "year", int(m.group(2)), p["pid"] + " (page-1 header)", "high")
+            vm = re.search(r"proceedings of (the )?(.{5,140}?)(,| pages|\d{4})", p["text"], re.I)
+            if vm:
+                _set(rec, "venue", tn.collapse(vm.group(2)).strip(" ,"), p["pid"] + " (page-1 header)", "medium")
+            break
     for p in front:
+        # cues must head a short front-matter line ("Published: ...", "© 2019 ..."), not occur in body prose
+        if p.get("kind") == "body" and tn.word_count(p["text"]) > 40:
+            continue
         m = YEAR_CUES.search(tn.clean(p["text"]))
         if m:
             _set(rec, "year", int(m.group(3)), p["pid"], "medium")
