@@ -88,7 +88,10 @@ def run(input_dir, work, output):
     if not mats:
         problems.append("no material file or inline text found in case.json or %s" % input_dir)
     contract = caseio.find_contract(case)
-    fields = caseio.contract_fields(contract)
+    fields = [f if isinstance(f, dict) else {"name": str(f)} for f in (caseio.contract_fields(contract) or [])]
+    if not fields and contract:
+        # list-shaped contract: the field names are the list items
+        fields = [{"name": str(x)} for x in contract] if isinstance(contract, list) else             [{"name": str(x)} for x in contract.keys()] if isinstance(contract, dict) else []
     items = caseio.task_items(case)
     pack = {"case_id": cid, "case_path": case_path, "task_path": task_path, "sources": sources,
             "contract_fields": fields, "contract_raw": contract, "task_items": items, "problems": problems,
@@ -98,6 +101,45 @@ def run(input_dir, work, output):
         for d in docs:
             f.write("# %s  %s\n\n" % (d["source_id"], d["original_path"]))
             f.write(extract.table_of_paragraphs(d) + "\n\n")
+    with open(os.path.join(work, "hints.md"), "w", encoding="utf-8") as f:
+        f.write("# Read this first: everything prepare already found\n\n")
+        f.write("- case_id: `%s`; material files: %s\n" % (cid, ", ".join(s["file"] for s in sources) or "none"))
+        mins = 0
+        try:
+            import re as _re
+            for p in (_re.findall(r"(\d+)\s*(seconds|s\b|分钟|minutes)", task or "")):
+                mins = max(mins, int(p[0]) // 60 if p[1] in ("seconds", "s") else int(p[0]))
+        except Exception:
+            pass
+        f.write("- Time limit: about %d minutes for the whole run. You may make at most ~20 tool calls; "
+                "do not re-read files prepare made.\n" % (mins or 15))
+        if problems:
+            f.write("- PROBLEMS with the material (say so in `limitations`): %s\n" % " | ".join(problems))
+        for s in sources:
+            md = s.get("metadata") or {}
+            f.write("- Source %s: %s (%s). Authors: %s. DOI/arXiv: %s. %s pages; extraction: %s.\n" % (
+                s["source_id"], md.get("title") or "title not found", md.get("year") or "year not found",
+                ", ".join((md.get("authors") or [])[:4]) + (" et al." if len(md.get("authors") or []) > 4 else ""),
+                md.get("doi") or md.get("arxiv_id") or "not found", s.get("page_count"),
+                (s.get("extraction") or {}).get("backend")))
+            if s.get("metadata_missing"):
+                f.write("  - metadata not found: %s (keep null and say so in `uncertainties`)\n" % ", ".join(
+                    s["metadata_missing"]))
+        if contract:
+            fields = [fd["name"] for fd in caseio.contract_fields(contract)]
+            f.write("- output_contract fields (all are filled by finalize): %s\n" % ", ".join(fields))
+        if items:
+            f.write("- Case items to decide (answer each by id): %s\n" % ", ".join(
+                "%s (%s)" % (it["item_id"], it["kind"]) for it in items))
+        steps = []
+        if any(d["paragraphs"] for d in docs):
+            steps.append("`np.py show <pid>` on the in-scope paragraph(s) (see sections.md)")
+        if items:
+            steps.append("read items.md (each item with its likely paragraphs)")
+        steps += ["`np.py add` each batch (<=8 items) and fix what it reports",
+                  "`np.py finalize`, then stop"]
+        f.write("- Suggested steps: %s.\n" % " -> ".join(steps))
+        f.write("\nDo not open case.json or task.md again; their content that matters is above.\n")
     with open(os.path.join(work, "sections.md"), "w", encoding="utf-8") as f:
         f.write("# Section map: each section and its body paragraphs in reading order\n\n"
                 "Use these ids with `np.py show <pid>`. 'first paragraph of the Discussion' = the first id listed "
@@ -152,6 +194,7 @@ def run(input_dir, work, output):
              "sources": [{k: v for k, v in s.items() if k != "metadata_basis"} for s in sources],
              "claims": [], "answers": [], "uncertainties": problems, "limitations": ["early checkpoint"]}
     for fdef in fields:
-        early.setdefault(fdef["name"], None)
+        name = fdef["name"] if isinstance(fdef, dict) else str(fdef)
+        early.setdefault(name, None)
     extract.dump(early, os.path.join(output, "result.json"))
     return pack, docs, cands

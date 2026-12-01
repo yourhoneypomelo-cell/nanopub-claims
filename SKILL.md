@@ -22,6 +22,7 @@ output contract and write TriG/JSON-LD/CSV. **The scripts never invent content.*
 ## Steps
 
 `S=/skills/weekly-skill/scripts` (if the skill is installed elsewhere, use the folder of this file + `/scripts`).
+Each model reply takes 30-50 s: keep the whole run to about 15 tool calls.
 
 **1. Prepare** (1 call)
 
@@ -29,7 +30,11 @@ output contract and write TriG/JSON-LD/CSV. **The scripts never invent content.*
 python3 $S/np.py prepare --input /input --work /app/work --output /app/output
 ```
 
-**2. Read** (2-5 calls). Read `/input/task.md` and write down the scope in one line (which sections,
+**1b. Read `/app/work/hints.md`** (1 call). It already holds the case id, the source metadata, the output
+contract fields, the case items to decide, the material problems and the suggested steps. Do not open
+`case.json` or `task.md` again.
+
+**2. Read** (2-5 calls). Write down the scope in one line (which sections,
 which paragraph, which questions). Then read the file that fits the task:
 
 | Task asks to | Read | Then write |
@@ -60,10 +65,13 @@ python3 $S/np.py add - <<'EOF'
 EOF
 ```
 
-`add` saves the batch and checks it at once: each claim comes back with `support` and `fix` codes.
+`add` saves the batch and checks it at once: each claim comes back with `support`, `fix` codes, and
+`improve` hints (a smaller clause to cite, the right claim type, what a warning means). Act on `improve`
+once; if a second attempt still fails, leave the item and go on — the run's time is worth more.
 - To fix a claim, add it again with the same `claim_id` (it replaces the old one).
 - To drop one: `{"remove": ["C05"]}`.
-- Answers go in the same way: `{"answers": [...]}`.
+- Answers go in the same way: `{"answers": [...]}`. In an answer, quote the sentence that states the value
+  (clause reference), not a hand-built description of a table cell: a quoted cell is not in the PDF text.
 
 **4. Finalize** (1 call)
 

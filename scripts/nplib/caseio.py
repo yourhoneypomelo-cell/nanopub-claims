@@ -11,7 +11,7 @@ import re
 
 from . import extract
 
-SKIP_FILES = {"case.json", "task.md"}
+SKIP_FILES = {"case.json", "task.md", "key.json"}
 INLINE_KEYS = ("text", "paragraph", "paragraphs", "passage", "excerpt", "content", "abstract", "body",
                "material_text", "source_text", "full_text", "fulltext", "statement", "claim_text", "conclusion")
 MATERIAL_EXT = extract.PDF_EXT | extract.TEXT_EXT | extract.MARKUP_EXT | extract.IMAGE_EXT | {".json"}
