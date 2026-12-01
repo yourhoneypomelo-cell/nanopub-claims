@@ -9,6 +9,7 @@
   python np.py finalize [--draft /app/work/draft.json]   # writes result.json + exports into --output
 """
 import argparse
+import glob
 import json
 import os
 import sys
@@ -18,9 +19,32 @@ sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from nplib import align, finalize, prepare  # noqa: E402
 
 
+def _find_work():
+    """Locate the work directory that holds pack.json: NP_WORK, /app/work, then nearby candidates
+    (the cwd - the harness runs the agent in /app - and the parent's sibling work dirs)."""
+    cands = [os.environ.get("NP_WORK"), "/app/work", "./work", "../work"]
+    here = os.getcwd()
+    for up in (here, os.path.dirname(here), os.path.dirname(os.path.dirname(here))):
+        cands += [os.path.join(up, "work"), os.path.join(up, "app", "work"),
+                  os.path.join(up, "app", "first_run", "work")]
+    cands += sorted(glob.glob(os.path.join(here, "**", "pack.json"), recursive=True)[:5])
+    for c in cands:
+        if not c:
+            continue
+        p = c if c.endswith("pack.json") else os.path.join(c, "pack.json")
+        if os.path.isfile(p):
+            return os.path.dirname(p)
+    return None
+
+
 def _defaults(a):
     a.input = a.input or os.environ.get("NP_INPUT") or ("/input" if os.path.isdir("/input") else ".")
-    a.work = a.work or os.environ.get("NP_WORK") or ("/app/work" if os.path.isdir("/app") else "./work")
+    a.work = a.work or os.environ.get("NP_WORK")
+    if not a.work or not os.path.isfile(os.path.join(a.work, "pack.json")) if a.work else True:
+        found = _find_work()
+        if found:
+            a.work = found
+    a.work = a.work or ("/app/work" if os.path.isdir("/app") else "./work")
     a.output = a.output or os.environ.get("NP_OUTPUT") or ("/app/output" if os.path.isdir("/app") else "./output")
     return a
 
