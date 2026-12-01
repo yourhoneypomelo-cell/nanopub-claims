@@ -191,12 +191,15 @@ def guess(doc, case=None, case_entry=None):
                 t = re.sub(r"^(research article|original article|article|letter|review|essay)\s+", "",
                            tn.collapse(top["text"]), flags=re.I)
                 t = re.sub(r"([A-Za-z])- (?=[A-Za-z])", lambda g: g.group(1), t)
+                t = re.sub(r"([A-Z]{2,}) - ([A-Z]{2,})", lambda g: g.group(1) + g.group(2), t)
                 _set(rec, "title", t, top["pid"] + " (largest font on page 1)", "high")
                 i0 = first_page.index(top)
                 names = []
                 for p in first_page[i0 + 1: i0 + 16]:
+                    flat = re.sub(r"\s+", "", p["text"]).lower()
                     if p["kind"] == "heading" or re.match(r"^\s*(abstract|summary|keywords|introduction|"
-                                                          r"摘要)\b", p["text"], re.I):
+                                                          r"摘要)\b", p["text"], re.I) or flat in (
+                            "abstract", "summary", "keywords", "introduction"):
                         break
                     if p.get("max_size") and p["max_size"] >= top["max_size"] - 0.1:
                         continue

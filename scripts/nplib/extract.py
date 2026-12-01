@@ -200,6 +200,70 @@ def _ascii_copy(path):
         return dst, d
 
 
+def _pdf_pages_poppler_bbox(path):
+    """Poppler `pdftotext -bbox-layout`: blocks with boxes and line heights (font size proxy).
+
+    Gives the layout features PyMuPDF gives (block boxes, sizes for title detection, column order,
+    paragraph split at indents) when PyMuPDF is missing. Older xpdf builds lack the option and raise."""
+    import html as _html
+    if not shutil.which("pdftotext"):
+        raise RuntimeError("pdftotext not installed")
+    src, tmpdir = _ascii_copy(path)
+    own = tmpdir or tempfile.mkdtemp(prefix="npx")
+    out_html = os.path.join(own, "layout.html")
+    try:
+        code, msg = _run(["pdftotext", "-bbox-layout", "-enc", "UTF-8", src, out_html], 300)
+        if code != 0 or not os.path.isfile(out_html):
+            raise RuntimeError("pdftotext -bbox-layout unsupported or failed: %s" % msg[:120])
+        with open(out_html, encoding="utf-8", errors="replace") as f:
+            h = f.read()
+        info = _run(["pdfinfo", src])[1] if shutil.which("pdfinfo") else ""
+    finally:
+        shutil.rmtree(own, ignore_errors=True)
+    num = r'"(-?[\d.]+)"'
+    pages, meta = [], {}
+    for pno, pm in enumerate(re.finditer(r'<page width=%s height=%s>(.*?)</page>' % (num, num), h, re.S), 1):
+        width, height, body = float(pm.group(1)), float(pm.group(2)), pm.group(3)
+        blocks = []
+        for bm in re.finditer(r'<block xMin=%s yMin=%s xMax=%s yMax=%s>(.*?)</block>' % (num, num, num, num),
+                              body, re.S):
+            lines, texts = [], []
+            for lm in re.finditer(r'<line xMin=%s yMin=%s xMax=%s yMax=%s>(.*?)</line>' % (num, num, num, num),
+                                  bm.group(5), re.S):
+                words = [_html.unescape(w) for w in re.findall(r"<word[^>]*>(.*?)</word>", lm.group(5), re.S)]
+                if not words:
+                    continue
+                box = [float(lm.group(i)) for i in range(1, 5)]
+                lines.append({"bbox": box, "dir": (1, 0)})
+                line = " ".join(words)
+                # small caps come out as "L O RA: L OW -R ANK": glue a capital to the capitals that follow it
+                if re.search(r"\b[A-Z] [A-Z]{2,}\b", line) and line.upper() == line:
+                    line = re.sub(r"\b([A-Z]) (?=[A-Z]{1,}\b)", lambda g: g.group(1), line)
+                    line = re.sub(r"(\w) ?- ?(?=[A-Z])", lambda g: g.group(1) + "-", line)
+                texts.append(line)
+            if not lines:
+                continue
+            hts = sorted(l["bbox"][3] - l["bbox"][1] for l in lines)
+            size = round(hts[len(hts) // 2] * 0.92, 1)
+            if size > 60:  # rotated side stamp (one tall "line")
+                meta.setdefault("side_stamps", []).append({"page": pno, "text": " ".join(texts)})
+                continue
+            fake = {"lines": lines, "bbox": [float(bm.group(i)) for i in range(1, 5)]}
+            for chunk_text, chunk_bbox in _split_paragraphs(fake, texts):
+                blocks.append({"text": chunk_text, "bbox": chunk_bbox, "size": size,
+                               "max_size": round(hts[-1] * 0.92, 1)})
+        blocks = _column_order(blocks, width)
+        pages.append({"page": pno, "blocks": blocks, "height": height, "width": width})
+    if not pages:
+        raise RuntimeError("pdftotext -bbox-layout produced no pages")
+    for line in (info or "").splitlines():
+        if ":" in line:
+            k, v = line.split(":", 1)
+            meta[k.strip().lower()] = v.strip()
+    meta["page_count"] = len(pages)
+    return pages, meta, "poppler-bbox"
+
+
 def _pdf_pages_pdftotext(path):
     if not shutil.which("pdftotext"):
         raise RuntimeError("pdftotext not installed")
@@ -403,7 +467,8 @@ def _join_across_pages(pages):
 
 def load_pdf(path, workdir):
     errors, pages, meta, backend = [], None, {}, None
-    for fn in (_pdf_pages_fitz, _pdf_pages_pdftotext, _pdf_pages_pdfplumber, _pdf_pages_pypdf):
+    for fn in (_pdf_pages_fitz, _pdf_pages_poppler_bbox, _pdf_pages_pdftotext, _pdf_pages_pdfplumber,
+               _pdf_pages_pypdf):
         try:
             pages, meta, backend = fn(path)
             chars = sum(len(b["text"].strip()) for p in pages for b in p["blocks"])
