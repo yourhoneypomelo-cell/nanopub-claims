@@ -41,3 +41,27 @@ verbatim quotes with a page verified on the PDF, a controlled relation, source m
 one nanopublication per claim (passing nanopub-py and nanopub-java structure checks), CSV/JSON-LD export.
 A reviewer who compares only the claim lists will see near parity; the difference is in what can be checked
 afterwards, and in a failure that leaves usable output instead of nothing.
+
+## Measured on all 26 question and verification cases (2026-12-02)
+
+Same model, same task text, same budget; base = identical prompt without the skill.
+
+| type | cases | with skill | base agent | gain |
+| --- | --- | --- | --- | --- |
+| questions | 14 | 95.6 | 84.7 | **+10.9** |
+| verification | 12 | 96.0 | 87.7 | **+8.3** |
+| combined | 26 | 95.8 | 86.1 | **+9.7** |
+
+Per case: the skill wins 13 of 14 question cases (largest: G4-06 Chinese mediation +36.3, G1-02 BERT +18.8,
+G4-02 +18.7) and 8 of 12 verification cases (G4-07 Chinese medicine +80.0 because the base run produced no
+usable verdict at all, G4-09 +18.8, S03 +9.5). Base wins four verification cases by 0.8-14.6 points and one
+question case (G3-10 scanned PDF, -12.5) where the skill run wrote result.json by hand instead of using
+finalize - a failure mode the skill now forbids.
+
+Why the gain exists, item by item (from the scored cards):
+- **Evidence**: the base answers facts without a quote or with a rewritten quote; evidence sub-score 0.4-0.8
+  against the skill's 1.0. On G3-10 the base gave correct answers with no quote at all.
+- **Metadata**: the base often omits the DOI/identifier (0.5-0.75 of the metadata points).
+- **Language**: on the Chinese cases the base answers in English or refuses; the skill's language rule and
+  clause references keep the source's own words (G4-06 +36.3, G4-07 +80.0).
+- **Failure shape**: when the base fails it fails to zero output; the skill leaves a partial, verifiable result.
