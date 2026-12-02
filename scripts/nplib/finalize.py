@@ -475,14 +475,16 @@ def run(work, output, draft_path=None, *, canonical=False, checkpoint=False, gua
     if run_status == "success" and any(a.get("number_check") for a in answers if a["kind"] == "question"):
         run_status, reason = "partial", "Some answer values are missing from the quoted evidence."
     scope_gaps = []
-    if run_status in ("success", "partial") and not items and n:
+    if run_status in ("success", "partial") and not items:
         coverage = _scope_coverage(pack.get("requested_blocks", []), index, claims)
-        if coverage and all(block["first_pid"] for block in coverage):
-            scope_gaps = [block["label"] for block in coverage if not block["with_evidence"]]
-            if scope_gaps:
-                run_status = "partial"
-                reason += ". No supported findings were saved for: " + ", ".join(scope_gaps) + "."
-                uncertainties.extend("No supported finding saved for " + label + "." for label in scope_gaps)
+        gaps = [block for block in coverage if not block["with_evidence"]]
+        if gaps:
+            run_status = "partial"
+            scope_gaps = [block["label"] for block in gaps]
+            reason += ". Requested scope still incomplete: " + ", ".join(scope_gaps) + "."
+            for block in gaps:
+                prefix = "No supported finding saved for " if block["first_pid"] else "No source block located for "
+                uncertainties.append(prefix + block["label"] + ".")
     if run_status == "success" and checkpoint:
         run_status, reason = "partial", "Validated draft saved. Finalization completes the review and report."
     created = datetime.datetime.utcnow().replace(microsecond=0).isoformat() + "Z"

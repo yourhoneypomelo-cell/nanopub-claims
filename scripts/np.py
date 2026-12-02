@@ -220,9 +220,12 @@ def _import_receipt(a, index, saved, total, receipt, report, problems=(), restor
     if coverage:
         receipt["coverage"] = coverage[:8]
         receipt["coverage_more"] = max(0, len(coverage) - 8)
-        receipt["next"] = ("Save a key finding in the next uncovered block before fixing individual claims."
-                           if any(not block["with_evidence"] for block in coverage) else
-                           "Review any important gaps against the original task, then finalize.")
+        if any(block["first_pid"] and not block["with_evidence"] for block in coverage):
+            receipt["next"] = "Save a key finding in the next located block without evidence."
+        elif any(not block["first_pid"] for block in coverage):
+            receipt["next"] = "Check missing sections against the source and save any findings you can locate."
+        else:
+            receipt["next"] = "Review any important gaps against the original task, then finalize."
     else:
         receipt["next"] = "Continue with the requested items or finalize. Read diagnostics for details."
     if restored:

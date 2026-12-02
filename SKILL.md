@@ -64,7 +64,8 @@ Run `python3 "$S/np.py" apply /app/work/batch.json` before collecting more sourc
 For a wide split, read one requested block per tool call and save its key findings before opening
 the next block. In a quantitative finding, keep the reported values with their metric, group,
 comparator and unit. The receipt's `coverage` shows where evidence has been saved. Check each
-block against the task for requested findings still missing.
+block against the task. If a block has no `first_pid`, check the source headings and requested
+pages once. Preserve any unresolved section as an explicit gap and finalize the saved findings.
 Leave time to finalize within 64 model requests, 900 seconds and 16,384 tokens per response.
 
 ### Questions and verdicts

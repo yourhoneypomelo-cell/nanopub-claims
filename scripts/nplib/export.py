@@ -113,15 +113,20 @@ def trig(result, vocab, created):
         a += ["}", ""]
         lines += a
         p = ["%s {" % prov]
+        supporting_sources = {}
         for e in c.get("evidence") or []:
             if e.get("match") not in ("exact", "fuzzy"):
                 continue
-            src = srcs.get(e.get("source_id")) or {}
-            src_iri = iri(src.get("iri") or "urn:unknown-source")
+            source_id = e.get("source_id")
+            src = srcs.get(source_id) or {}
+            source_iri = src.get("iri")
+            contradicts = e.get("stance") == "contradicts"
+            if source_iri and not contradicts:
+                supporting_sources[source_id] = src
+            src_iri = iri(source_iri or "urn:unknown-source")
             ev = iri(base + "/evidence-" + str(e.get("evidence_id")))
             p += ["  %s prov:wasDerivedFrom %s ." % (asr, src_iri),
-                  "  %s cito:%s %s ." % (claim_iri, "isSupportedBy" if e.get("stance") != "contradicts" else
-                                         "isDisputedBy", ev),
+                  "  %s cito:%s %s ." % (claim_iri, "isDisputedBy" if contradicts else "isSupportedBy", ev),
                   "  %s a oa:Annotation ; oa:hasBody %s ; oa:hasTarget [ oa:hasSource %s ; oa:hasSelector [ a oa:TextQuoteSelector ;"
                   " oa:exact %s ] ] ;" % (ev, claim_iri, src_iri, lit(e.get("span"), _lang(e.get("span")))),
                   "    nps:page %s ; nps:paragraphId %s ; nps:section %s ;" % (
@@ -143,12 +148,12 @@ def trig(result, vocab, created):
                   "    npx:hasNanopubType hycl:AIDA-Sentence ;",
                   "    dct:creator %s ; dct:license %s ;" % (iri(TOOL_IRI), iri(LICENSE_IRI)),
                   "    npx:introduces %s ;" % claim_iri,
-                  "    rdfs:comment %s ;" % lit("nanopub-claims skill (automated extraction, unreviewed)"),
-                  "    dct:source %s ;" % iri((srcs.get((c.get("evidence") or [{}])[0].get("source_id")) or {})
-                                             .get("iri") or "urn:unknown-source"),
-                  "    nps:caseId %s ; nps:claimId %s ." % (lit(result.get("case_id")), lit(c.get("claim_id")))]
-        for s in result.get("sources", []):
-            si = iri(s.get("iri") or "urn:unknown-source")
+                  "    rdfs:comment %s ;" % lit("nanopub-claims skill (automated extraction, unreviewed)")]
+        for source_iri in dict.fromkeys(s["iri"] for s in supporting_sources.values()):
+            lines.append("    dct:source %s ;" % iri(source_iri))
+        lines.append("    nps:caseId %s ; nps:claimId %s ." % (lit(result.get("case_id")), lit(c.get("claim_id"))))
+        for s in supporting_sources.values():
+            si = iri(s["iri"])
             md = s.get("metadata") or {}
             lines.append("  %s a fabio:ScholarlyWork ;" % si)
             if md.get("title"):

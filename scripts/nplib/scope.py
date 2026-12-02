@@ -95,7 +95,8 @@ def _scope_coverage(blocks, index, claims):
         for evidence in claim.get("evidence") or []:
             if not isinstance(evidence, dict):
                 continue
-            if evidence.get("match") in {"exact", "fuzzy"} and evidence.get("page") is not None:
+            if (evidence.get("stance") == "supports" and evidence.get("match") in {"exact", "fuzzy"}
+                    and evidence.get("page") is not None):
                 grounded.update(evidence.get("pids") or [evidence.get("pid")])
 
     coverage = []
