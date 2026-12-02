@@ -7,6 +7,8 @@ import sys
 root = sys.argv[1] if len(sys.argv) > 1 else os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 errors, files, total = [], [], 0
 for d, dirs, fs in os.walk(root):
+    if ".git" in dirs:
+        errors.append("a .git directory inside the submission counts against the 50-file limit; keep it outside")
     dirs[:] = [x for x in dirs if x not in ("__pycache__", ".git")]
     for f in fs:
         if f in (".gitignore", ".gitattributes"):

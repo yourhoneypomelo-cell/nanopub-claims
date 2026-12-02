@@ -1,5 +1,5 @@
 {
-  "version": "1.1.0",
+  "version": "1.2.0",
   "description": "Controlled vocabularies used by the nanopub-claims skill. Every value written to claims.json must come from these lists; check.py rejects anything else.",
   "relation_types": {
     "increases": {
@@ -362,6 +362,46 @@
       "label": "other relation; relation_text must say what",
       "iri": null,
       "cues": [],
+      "direction": "subject->object"
+    },
+    "observes": {
+      "label": "observes / detects (measurement, signal)",
+      "iri": "http://semanticscience.org/resource/SIO_000291",
+      "cues": [
+        "observ",
+        "detect",
+        "recorded",
+        "measur",
+        "found a signal",
+        "观测",
+        "检测"
+      ],
+      "direction": "subject->object"
+    },
+    "reports": {
+      "label": "reports / states (a value, an outcome)",
+      "iri": null,
+      "cues": [
+        "report",
+        "state",
+        "present",
+        "describe",
+        "报告",
+        "报道"
+      ],
+      "direction": "subject->object"
+    },
+    "achieves": {
+      "label": "achieves / reaches (a score, a level)",
+      "iri": "http://semanticscience.org/resource/SIO_000233",
+      "cues": [
+        "achiev",
+        "reach",
+        "attain",
+        "obtain",
+        "达到",
+        "取得"
+      ],
       "direction": "subject->object"
     }
   },

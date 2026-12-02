@@ -25,6 +25,21 @@ def _span(text, idx, start, end):
         b += 1
     while b < len(text) and text[b] in "%‰)]°" and (b + 1 == len(text) or not text[b + 1].isalnum()):
         b += 1
+    # Chinese has no spaces between words: a span that begins or ends inside a word ("细总结了" for
+    # "详细总结了") does not read as the paper's words; extend to the word boundary around it
+    def _cjk(c):
+        return "㐀" <= c <= "鿿" or "＀" <= c <= "￯"
+    if a < b and any(_cjk(c) for c in text[a:b]):
+        k = a
+        while k > 0 and a - k < 8 and _cjk(text[k - 1]):
+            k -= 1
+        if k < a and (k == 0 or not (text[k - 1].isalnum() or _cjk(text[k - 1]))):
+            a = k
+        k = b
+        while k < len(text) and k - b < 8 and _cjk(text[k]):
+            k += 1
+        if k > b and (k == len(text) or not (text[k].isalnum() or _cjk(text[k]))):
+            b = k
     return text[a:b].strip()
 
 

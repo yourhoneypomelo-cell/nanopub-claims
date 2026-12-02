@@ -425,10 +425,15 @@ def _merge_blocks(blocks):
                 continue
         if out:
             prev = out[-1]["text"]
-            cont = (not prev.endswith((".", "?", "!", ":", "。", "；", ";")) and t[:1].islower()
-                    and not CAPTION_RE.match(t) and not CAPTION_RE.match(prev) and len(prev) > 25)
+            cjk_next = bool(re.match("[一-鿿]", t))
+            cjk_prev_open = bool(re.match("[一-鿿]", prev[-1:])) and not prev.endswith(
+                (".", "?", "!", ":", "。", "；", ";"))
+            cont = ((not prev.endswith((".", "?", "!", ":", "。", "；", ";")) and t[:1].islower())
+                    or (cjk_next and cjk_prev_open)) and not CAPTION_RE.match(t) and not CAPTION_RE.match(prev) \
+                and len(prev) > 25
             if cont:
-                out[-1]["text"] = (prev[:-1] if prev.endswith("-") else prev + " ") + t
+                sep = "" if re.match("[一-鿿]", t) else (" " if not prev.endswith("-") else "")
+                out[-1]["text"] = (prev[:-1] if prev.endswith("-") else prev + sep) + t
                 continue
         nb = dict(b); nb["text"] = t
         out.append(nb)
@@ -444,7 +449,8 @@ def _join_across_pages(pages):
         if not prev or not cur:
             continue
         first = cur[0]["text"]
-        if not first[:1].islower():
+        cjk_first = bool(re.match("[一-鿿]", first))
+        if not first[:1].islower() and not cjk_first:
             continue
         sizes = [bl.get("size") for bl in prev if bl.get("size")]
         body_size = max(set(sizes), key=sizes.count) if sizes else None
@@ -459,7 +465,7 @@ def _join_across_pages(pages):
             break
         if target is None or target["text"].rstrip().endswith((".", "?", "!", "。")):
             continue
-        sep = "" if target["text"].endswith("-") else " "
+        sep = "" if (target["text"].endswith("-") or re.match("[一-鿿]", first)) else " "
         target["text"] = (target["text"][:-1] if sep == "" else target["text"]) + sep + first
         target["spans_pages"] = [pages[i - 1]["page"], pages[i]["page"]]
         cur.pop(0)

@@ -14,6 +14,8 @@ RULES = {
     "Q04_TOO_BROAD": ("warn", "statement is long (>45 words) or copies a whole paragraph; split it"),
     "Q05_LOW_OVERLAP": ("warn", "few content words of the statement appear in its evidence"),
     "Q06_NUMBER_MISMATCH": ("error", "a number in the statement does not occur in any located evidence"),
+    "Q25_NUMBER_NOT_IN_QUOTE": ("warn", "a number of the statement is in the paragraph but not in the quoted "
+                                       "span: quote the clause that carries it"),
     "Q07_HEDGE_LOST": ("warn", "evidence is hedged (may/suggest/...) but certainty says asserted"),
     "Q08_NEGATION_MISMATCH": ("error", "evidence is negated but the claim is not (or the reverse)"),
     "Q09_SUBJECT_NOT_IN_EVIDENCE": ("warn", "subject term does not appear in evidence or its paragraph"),
@@ -164,11 +166,19 @@ def check_claim(c, vocab, para_text_of):
                 "relation") not in ("exceeds", "outperforms", "comparable_to", "differs_from"):
             add("Q22_EVIDENCE_NOT_MINIMAL", "evidence also states %s, which this claim does not use" % ", ".join(extra))
         nums = [n for n in tn.numbers(st) if not re.fullmatch(r"(19|20)\d{2}", n) or True]
+        span_nums = set(tn.numbers(" ".join(spans)))
         ev_nums = set(tn.numbers(" ".join(spans + paras)))
         miss = [n for n in nums if n not in ev_nums and n.rstrip("0").rstrip(".") not in
                 {x.rstrip("0").rstrip(".") for x in ev_nums}]
         if miss:
             add("Q06_NUMBER_MISMATCH", miss)
+        else:
+            # the number exists somewhere in the paragraph but not in the quoted span: the quote itself
+            # does not support the claim, which is what a reviewer checks first
+            outside = [n for n in nums if n not in span_nums and n.rstrip("0").rstrip(".") not in
+                       {x.rstrip("0").rstrip(".") for x in span_nums}]
+            if outside:
+                add("Q25_NUMBER_NOT_IN_QUOTE", outside)
         ev_hedge = tn.has_any(" ".join(spans), tn.HEDGES)
         if ev_hedge and c.get("certainty") == "asserted":
             add("Q07_HEDGE_LOST", ev_hedge)

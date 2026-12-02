@@ -324,6 +324,37 @@ def map_relation_text_(text, vocab):
     return quality.map_relation_text(text, vocab) if hasattr(quality, "map_relation_text") else None
 
 
+CALL_LIMIT = 26          # reading calls after prepare; a run that needs more is reading too much
+TIME_LIMIT = 700         # seconds after prepare, leaving ~180 s for finalize and the last writes
+
+
+def _budget(work, reset=False, bump=False):
+    """Persisted call counter and clock for the run, so the budget rule is enforced, not suggested."""
+    b = {"start": None, "calls": 0}
+    path = os.path.join(work, "budget.json") if work else None
+    if path and os.path.isfile(path) and not reset:
+        try:
+            b = json.load(open(path, encoding="utf-8"))
+        except Exception:
+            pass
+    if reset or not b.get("start"):
+        b = {"start": time.time(), "calls": 0}
+    if bump:
+        b["calls"] = int(b.get("calls", 0)) + 1
+    if path:
+        try:
+            os.makedirs(work, exist_ok=True)
+            json.dump(b, open(path, "w", encoding="utf-8"))
+        except Exception:
+            pass
+    used, elapsed = b.get("calls", 0), time.time() - (b.get("start") or time.time())
+    if used > CALL_LIMIT or elapsed > TIME_LIMIT:
+        b["stop"] = ("BUDGET: %d script calls and %d s used. Stop reading now and run `np.py finalize`; "
+                     "a saved result with the claims you have beats a run that is cut off."
+                     % (used, int(elapsed)))
+    return b
+
+
 def main(argv=None):
     ap = argparse.ArgumentParser(description="nanopub-claims")
     ap.add_argument("cmd", choices=["prepare", "find", "show", "locate", "add", "apply", "tables", "check", "finalize",
@@ -339,7 +370,16 @@ def main(argv=None):
     if hasattr(sys.stdout, "reconfigure"):
         sys.stdout.reconfigure(encoding="utf-8", errors="replace")
 
+    # mechanical budget: the run has 900 s and a limited number of model requests, so reading is cut off
+    # by the script itself rather than by a rule the model may ignore
+    if a.cmd != "prepare":
+        b = _budget(a.work, bump=a.cmd not in ("finalize", "verify", "check"))
+        if b.get("stop") and a.cmd in ("find", "show", "tables", "locate"):
+            print(b["stop"])
+            return 0
+
     if a.cmd == "prepare":
+        _budget(a.work, reset=True)
         pack, docs, cands = prepare.run(a.input, a.work, a.output)
         print(json.dumps({"case_id": pack["case_id"], "task_md": pack["task_path"],
                           "sources": [{"source_id": s["source_id"], "file": s["file"], "pages": s["page_count"],

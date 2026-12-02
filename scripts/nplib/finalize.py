@@ -132,6 +132,18 @@ def bind_evidence(c, index, vocab):
               "stance": _norm_enum(e.get("stance"), ["supports", "contradicts"], "supports"),
               "inference_note": e.get("inference_note")}
         if loc.get("pid") and loc.get("span"):
+            # a span that stops in the middle of a phrase (Chinese clauses with no punctuation, a cut
+            # before a number) does not support its claim on its own: extend it to the sentence end
+            p = index.get(loc["pid"])
+            sp = loc["span"]
+            if p and sp and sp[-1] not in ".!?%。！？;；:：":
+                nxt = re.search(re.escape(sp) + r"(\S)", p["text"])
+                if nxt and (nxt.group(1).isalnum() or re.match("[一-鿿]", nxt.group(1))):
+                    for s in tn.sentences(p["text"]):
+                        if sp in s:
+                            loc["span"] = s.strip()
+                            loc["span_extended"] = True
+                            break
             ev["sentence"] = index.sentence_of(loc["pid"], loc["span"])
         if loc.get("char_start") is not None:
             ev["char_start"], ev["char_end"] = loc["char_start"], loc["char_end"]
