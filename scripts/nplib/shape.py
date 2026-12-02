@@ -310,7 +310,7 @@ def _coerce(v, spec):
     return v if _typed(v, t) else None
 
 
-def _rows_for(name, desc, result):
+def _rows_for(name, desc):
     n = _words(name, "")
     if n.replace(" ", "") in ("nanopublication", "nanopublications", "nanopub", "nanopubs"):
         return "nanopublications"
@@ -318,11 +318,8 @@ def _rows_for(name, desc, result):
         return n
     for text in (n, _words("", desc)):
         for kind, pattern in ROW_FIELDS:
-            if not re.search(pattern, text, re.I):
-                continue
-            if kind == "claims" and n in ("assertions", "statements") and not result.get("claims"):
-                return "answers" if result.get("answers") else "claims"
-            return kind
+            if re.search(pattern, text, re.I):
+                return kind
     return None
 
 
@@ -340,7 +337,7 @@ def build(name, spec, pool, result, np_ids, missing, path):
         return _build_object(sub, spec, pool, result, np_ids, missing, path)
     if t == "array":
         items = spec.get("items") if isinstance(spec, dict) else (spec[0] if isinstance(spec, list) and spec else None)
-        kind = _rows_for(name, desc, result)
+        kind = _rows_for(name, desc)
         if kind is None:
             k = key_for(name, desc, pool)
             v = pool.get(k) if k else None
@@ -350,8 +347,12 @@ def build(name, spec, pool, result, np_ids, missing, path):
             if isinstance(v, list) and isinstance(items, dict):
                 return [_coerce(item, items) for item in v]
             return v
-        rows = rows_of(kind, result, np_ids, pool)
         item_fields = _props(items)
+        rows = _assertion_rows(name, desc, item_fields, result, np_ids, missing, path) if kind == "claims" else None
+        if rows is None:
+            rows = rows_of(kind, result, np_ids, pool)
+        else:
+            kind = "answers"
         if item_fields or _type(items) == "object":
             if item_fields:
                 return [_build_object(item_fields, items, r["pool"], result, np_ids, missing, path + "[]")
@@ -428,9 +429,69 @@ def _desc_fields(desc):
     return [re.sub(r"\s+", "_", p.lower()) for p in parts]
 
 
-def fill(contract, result, np_ids):
+LEGACY_ASSERTION_LISTS = {"assertions", "claims", "statements", "assertion list", "claim list", "statement list",
+                          "assertions list", "claims list", "statements list", "断言列表", "陈述列表"}
+ATOMIC_REQUIREMENTS = re.compile(
+    r"\b(?:atomic|nanopublications?|nanopubs?|triples?|subject|predicate|relationships?|relations?|object|confidence)\b|"
+    r"原子|三元组|纳米出版|主体|主语|谓词|客体|宾语|关系|置信", re.I,
+)
+QUESTION_FINDING_STATUSES = {"supported", "partially_supported"}
+
+
+def _question_findings(answers):
+    located_answers = []
+    for answer in answers:
+        response = answer.get("answer")
+        if (answer.get("status") not in QUESTION_FINDING_STATUSES or answer.get("number_check")
+                or answer.get("verdict") or response is None or not str(response).strip()):
+            continue
+        evidence = [e for e in answer.get("evidence") or [] if e.get("match") in ("exact", "fuzzy")]
+        if any(e.get("stance") == "contradicts" for e in evidence):
+            continue
+        supporting = [e for e in evidence if e.get("span") and e.get("pid") and e.get("source_id")
+                      and type(e.get("page")) is int and e["page"] > 0 and e.get("stance") == "supports"]
+        if supporting:
+            located_answers.append(dict(answer, evidence=supporting))
+    return located_answers
+
+
+def _assertion_rows(name, desc, fields, result, np_ids, missing, path):
+    """Route an assertion alias by the requested item kind and shape."""
+    label = re.sub(r"[\s_-]+", " ", _words(name, ""))
+    answers = result.get("_task_answers", result.get("answers") or [])
+    keys = {key_for(field) for field, _ in fields}
+    if (result.get("claims") or not answers or label not in LEGACY_ASSERTION_LISTS
+            or ATOMIC_REQUIREMENTS.search(desc) or keys & {"subject", "predicate", "object", "np_id"}):
+        return None
+    questions = [a for a in answers if a.get("kind") == "question"]
+    verdicts = [a for a in answers if a.get("kind") == "assertion"]
+    if "verdict" in keys and verdicts:
+        return rows_of("answers", dict(result, answers=verdicts), np_ids)
+    if keys & {"answer", "question", "question_id"} and questions:
+        return rows_of("answers", dict(result, answers=questions), np_ids)
+    bare = label in ("assertions", "statements")
+    if bare and verdicts:
+        return rows_of("answers", dict(result, answers=verdicts), np_ids)
+    evidence_list = (re.search(r"\b(?:evidence|quote|quotation|excerpt)\b|原文|证据|引文", desc, re.I)
+                     and re.search(r"\bpages?\b|\bpage_(?:number|no)\b|页码|页号", desc, re.I))
+    if not questions or verdicts or not (evidence_list or (bare and not fields and not desc)):
+        return None
+    findings = _question_findings(questions)
+    if len(findings) < sum(a.get("status") in QUESTION_FINDING_STATUSES for a in questions):
+        missing.append(path)
+    rows = rows_of("answers", dict(result, answers=findings), np_ids)
+    for row in rows:
+        row["pool"]["statement"] = row["pool"]["answer"]
+    return rows
+
+
+def fill(contract, result, np_ids, *, task_items=None):
     """Return ({field: value}, [missing paths]) for the top-level contract fields."""
     missing = []
+    if task_items is not None:
+        item_keys = {(item["item_id"], item["kind"]) for item in task_items}
+        result = dict(result, _task_answers=[a for a in result.get("answers") or []
+                                             if (a.get("question_id"), a.get("kind")) in item_keys])
     g = pools(result)
     if isinstance(contract, dict) and isinstance(contract.get("properties"), dict):
         return _build_object(_props(contract), contract, g, result, np_ids, missing, ""), missing
@@ -445,13 +506,16 @@ def fill(contract, result, np_ids):
             continue
         if spec is None or isinstance(spec, str):
             desc = spec or ""
-            kind_by_name = _rows_for(name, "", result)
-            kind = kind_by_name or _rows_for(name, desc, result)
+            kind_by_name = _rows_for(name, "")
+            kind = kind_by_name or _rows_for(name, desc)
             k = key_for(name, "", g) or key_for(name, desc, g)
             if kind_by_name and not (kind_by_name == "sources" and re.search(SINGLE_SOURCE, name, re.I) and
                                      name.casefold() != "sources"):
                 sub = _desc_fields(desc)
-                rows = rows_of(kind_by_name, result, np_ids)
+                rows = (_assertion_rows(name, desc, (), result, np_ids, missing, name)
+                        if kind_by_name == "claims" else None)
+                if rows is None:
+                    rows = rows_of(kind_by_name, result, np_ids)
                 if sub:
                     spec_obj = {"type": "object", "properties": {f: {} for f in sub}}
                     out[name] = [build(None, spec_obj, r["pool"], result, np_ids, missing, name + "[]") for r in rows]

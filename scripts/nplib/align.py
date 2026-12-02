@@ -61,6 +61,18 @@ def _paragraph_location(paragraph):
     return {"page": paragraph["page"]}
 
 
+def _whole_short_span(text, quote, start, end):
+    before = text[start - 1] if start else ""
+    after = text[end:end + 1]
+    if quote[0].isalnum() and (before.isalnum() or before == "_"):
+        return False
+    if quote[0].isdigit() and before and before in "+-−.,":
+        return False
+    if quote[-1].isalnum() and (after.isalnum() or after in {"_", "%", "‰"}):
+        return False
+    return not (quote[-1].isdigit() and after in {".", ","} and text[end + 1:end + 2].isdigit())
+
+
 class Index:
     def __init__(self, docs):
         self.paras = []
@@ -133,9 +145,11 @@ class Index:
         return [self.paras[i][0] for _, i in scores[:top]]
 
     # -------------------------------------------------------------- locate
-    def locate(self, quote, hint_pid=None, source_id=None):
+    def locate(self, quote, hint_pid=None, source_id=None, *, exact_at_hint=False):
         qc = tn.compact(quote)
         res = {"match": "not_found", "similarity": 0.0, "pid": None, "page": None, "span": None, "pids": []}
+        if exact_at_hint:
+            return self._locate_resolved_quote(quote, qc, hint_pid, source_id, res)
         if len(qc) < 6:
             res["reason"] = "quote too short to locate"
             return res
@@ -212,6 +226,30 @@ class Index:
             if p is not None:
                 res["closest_pid"] = p["pid"]
         return res
+
+    def _locate_resolved_quote(self, quote, compact, hint_pid, source_id, result):
+        """Bind a short quote already resolved from an explicit clause to its cited paragraph."""
+        if not compact:
+            result["reason"] = "empty or non-alphanumeric clause"
+            return result
+        hint = self.by_pid.get(hint_pid)
+        if hint is None:
+            result["reason"] = "no such cited paragraph"
+            return result
+        if source_id is not None and source_id != self.source_ids[hint]:
+            result["reason"] = "source identifier disagrees with the paragraph reference"
+            return result
+        paragraph = self.paras[hint][0]
+        text = paragraph["text"]
+        spans = [(m.start(), m.end()) for m in re.finditer(re.escape(quote), text)
+                 if _whole_short_span(text, quote, m.start(), m.end())]
+        if len(spans) != 1:
+            result["reason"] = "clause is missing or ambiguous in the cited paragraph"
+            return result
+        start, end = spans[0]
+        result.update(match="exact", similarity=1.0, pid=hint_pid, pids=[hint_pid],
+                      span=text[start:end], char_start=start, char_end=end, **_paragraph_location(paragraph))
+        return result
 
     def sentence_of(self, pid, span):
         """The sentence(s) of the paragraph that contain the span (for context)."""

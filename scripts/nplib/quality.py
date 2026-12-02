@@ -170,9 +170,12 @@ REFERENTIAL_SUBJECT = re.compile(
 )
 EXPLICIT_HEDGE = re.compile(r"\b(?:may|might|could)\s+(?=[a-z])|\b(?:possibly|potentially)\b|可能|或许|也许", re.I)
 QUALIFIED_WORDING = [*tn.HEDGES, "can", "consistent with", "不能排除", "不排除"]
+ADDITIVE_NOT = re.compile(
+    r"\bnot(?=\s+only\s+[^.!?;。！？；\s][^.!?;。！？；]*?\bbut\s+also\s+[^.!?;。！？；\s])", re.I
+)
 RANGE_WITH_OUTCOME = re.compile(
     r"(?P<trend>[^;]+?),\s*(?:rising|falling|ranging|varying|increasing|decreasing)\s+from\s+"
-    r"(?P<range>[^,;]+?\s+to\s+[^,;]+),\s*(?P<outcome>[^;]+)", re.I
+    r"(?P<start>[^,;]+?)\s+to\s+(?P<end>[^,;]+),\s*(?P<outcome>[^;]+)", re.I
 )
 RANGE_TREND = re.compile(r"\b(?:ranges?|ranged|varies|varied|changes?|changed|fluctuates?|fluctuated)\b", re.I)
 OUTCOME_VERB = re.compile(
@@ -184,6 +187,11 @@ SUBJECT_QUALIFIER = re.compile(r"\b(?:between|in|of|among|within|from|for|under)
 TREND_COMPARATOR = re.compile(r"(?:between|in|of|among|within)\s+", re.I)
 SUBJECT_SINGULAR = {"differences": "difference", "levels": "level", "rates": "rate",
                     "responses": "response", "scores": "score", "values": "value"}
+COPULA = re.compile(r"\b(?:is|are|was|were)\s+", re.I)
+UNRELATED_CLAUSE = re.compile(r"([^,;:.!?]+?)\s+(?:is|are|was|were)\s+unrelated to\s+([^,;:.!?]+)", re.I)
+DURATION_OF = re.compile(r"\bduration of ([a-z][a-z-]*)(?=\s+(?:and|or)\s|$)", re.I)
+ASSOCIATION_OR_CONDITION = re.compile(
+    r"\b(?:associat\w*|correlat\w*|related|unrelated|only|except|unless|adjust\w*)\b", re.I)
 
 
 def _has_negation(text):
@@ -213,8 +221,35 @@ def _same_bound_subject(trend, movement, statement):
     return bool(head) and (head, qualifier) == _subject_parts(statement)
 
 
+def _unrelated_subject(text):
+    return _subject_parts(DURATION_OF.sub(r"\1 duration", text))
+
+
+def _unrelated_scope(text, *, citation=False):
+    text = tn.collapse(text).rstrip(".")
+    if citation and text.lower().startswith("although "):
+        text, _, remainder = text[len("although "):].partition(",")
+        if ASSOCIATION_OR_CONDITION.search(remainder):
+            return None
+    match = UNRELATED_CLAUSE.fullmatch(text)
+    if match:
+        subject, outcome = match.groups()
+        return _unrelated_subject(subject), outcome
+
+
+def _direct_unrelated_claim(claim, statement, evidence):
+    """Recognize a no-association predicate bound to the same subject and outcome."""
+    if claim.get("relation") != "other" or len(evidence) != 1 or evidence[0].get("match") != "exact":
+        return False
+    cited = evidence[0]
+    scope = _unrelated_scope(statement)
+    return bool(scope and scope == (_unrelated_subject(claim.get("subject") or ""), claim.get("object"))
+                and scope == _unrelated_scope(cited.get("span"), citation=True)
+                and scope == _unrelated_scope(cited.get("sentence"), citation=True))
+
+
 def _negation_belongs_to_range(evidence, span, statement):
-    """Ignore a negated range endpoint only when the same subject and outcome are explicit."""
+    """Keep a negated endpoint separate from a stated outcome or bound positive endpoint."""
     span = tn.collapse(span)
     sentence = tn.collapse(evidence.get("sentence"))
     if evidence.get("match") != "exact" or span.rstrip(".") != sentence.rstrip("."):
@@ -222,15 +257,35 @@ def _negation_belongs_to_range(evidence, span, statement):
     match = RANGE_WITH_OUTCOME.fullmatch(span)
     if not match or len(tn.sentences(span)) != 1:
         return False
-    trend, range_text, outcome = match.group("trend", "range", "outcome")
-    if not _has_negation(range_text) or _has_negation(trend) or _has_negation(outcome):
+    trend, start, end, outcome = match.group("trend", "start", "end", "outcome")
+    if not _has_negation(f"{start} to {end}") or _has_negation(trend) or _has_negation(outcome):
+        return False
+    movement = EXPLICIT_DIRECTION.search(trend) or RANGE_TREND.search(trend)
+    if not movement:
         return False
     result = OUTCOME_VERB.match(outcome)
     asserted = OUTCOME_VERB.search(statement)
-    movement = EXPLICIT_DIRECTION.search(trend) or RANGE_TREND.search(trend)
-    return bool(result and asserted and movement and result.lastgroup == asserted.lastgroup
-                and _same_bound_subject(trend, movement, statement[:asserted.start()])
-                and outcome[result.end():].rstrip(".").casefold() == statement[asserted.end():].rstrip(".").casefold())
+    if (result and asserted and result.lastgroup == asserted.lastgroup
+            and _same_bound_subject(trend, movement, statement[:asserted.start()])
+            and outcome[result.end():].rstrip(".").casefold() == statement[asserted.end():].rstrip(".").casefold()):
+        return True
+
+    # Both endpoints must name the same measured quantity as the trend subject.
+    copula = COPULA.search(statement)
+    if not copula or not _same_bound_subject(trend, movement, statement[:copula.start()]) or _has_negation(end):
+        return False
+    head, _ = _subject_parts(trend[:movement.start()])
+    measurement = head.rsplit(" ", 1)[-1]
+    first = re.match(r"(?:virtually\s+|almost\s+)?no\s+(\w+)\s+", start, re.I)
+    qualifier = SUBJECT_QUALIFIER.search(end)
+    article = re.match(r"(?:a|an)\s+", end, re.I)
+    if (not first or not qualifier or not article or first[1] != measurement
+            or _has_negation(start[first.end():])):
+        return False
+    level, _, endpoint_measurement = end[article.end():qualifier.start()].strip().rpartition(" ")
+    scoped_level = f"{level} {end[qualifier.start():]}"
+    return bool(level and endpoint_measurement == measurement
+                and scoped_level == statement[copula.end():].rstrip("."))
 
 
 def _quantitative_clause_conflict(claim, located, paras, quantities):
@@ -391,12 +446,17 @@ def check_claim(c, vocab, para_text_of):
                                           for e, span in zip(located, spans)))
         if ev_hedge and (c.get("certainty") == "asserted" or explicit_hedge_omitted):
             add("Q07_HEDGE_LOST", ev_hedge)
+        # A complete "not only X but also Y" construction asserts X and Y. Require the pair
+        # in one quoted span and preserve any other negation tokens inside either operand.
+        polarity_spans = [ADDITIVE_NOT.sub("", span) for span in spans]
         neg_claim = c.get("certainty") == "negated" or c.get("relation") == "not_associated_with" or bool(
-            tn.has_any(st, tn.NEGATIONS))
-        neg_ev = _has_negation(" ".join(spans))
+            tn.has_any(ADDITIVE_NOT.sub("", st), tn.NEGATIONS))
+        neg_ev = _has_negation(" ".join(polarity_spans))
         if neg_ev and not neg_claim:
-            neg_ev = _has_negation(" ".join(span for e, span in zip(located, spans)
-                                           if not _negation_belongs_to_range(e, span, st)))
+            neg_claim = _direct_unrelated_claim(c, st, located)
+            if not neg_claim:
+                neg_ev = _has_negation(" ".join(polarity for e, span, polarity in zip(located, spans, polarity_spans)
+                                               if not _negation_belongs_to_range(e, span, st)))
         if neg_ev != neg_claim and c.get("claim_type") != "limitation":
             add("Q08_NEGATION_MISMATCH", {"evidence_negated": neg_ev, "claim_negated": neg_claim})
         ctx = spans + paras
