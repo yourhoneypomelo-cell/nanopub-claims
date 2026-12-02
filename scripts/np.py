@@ -22,6 +22,9 @@ import time
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 
 from nplib import align, draftio, finalize, prepare  # noqa: E402
+from nplib.scope import (  # noqa: E402
+    _matches_scope, _scope_block_paragraphs, _scope_coverage, _section_title, _structured_abstract_ids,
+)
 
 
 def _find_work():
@@ -50,9 +53,10 @@ def _defaults(a):
     return a
 
 
-def _index(work):
-    with open(os.path.join(work, "pack.json"), encoding="utf-8") as f:
-        pack = json.load(f)
+def _index(work, *, pack=None):
+    if pack is None:
+        with open(os.path.join(work, "pack.json"), encoding="utf-8") as f:
+            pack = json.load(f)
     docs = []
     for s in pack["sources"]:
         with open(os.path.join(work, "doc_%s.json" % s["source_id"]), encoding="utf-8") as f:
@@ -161,6 +165,31 @@ def _import_checkpoint(a, new_part, existing):
     return saved, len(saved["claims"])
 
 
+def _answer_blockers(answers):
+    blockers = []
+    for answer in answers:
+        row = {"question_id": answer["question_id"]}
+        if answer.get("status_note"):
+            row["status_note"] = answer["status_note"]
+        if answer.get("number_check") and answer["kind"] == "question":
+            row.update(answer["number_check"])
+        if len(row) > 1:
+            blockers.append(row)
+    return blockers
+
+
+def _answer_blocker_summary(blockers):
+    short = []
+    for row in blockers[:3]:
+        item = {"question_id": str(row["question_id"])[:32]}
+        if row.get("status_note"):
+            item["status_note"] = row["status_note"][:160]
+        if row.get("numbers_not_in_evidence"):
+            item["numbers_not_in_evidence"] = [value[:48] for value in row["numbers_not_in_evidence"][:4]]
+        short.append(item)
+    return {"answer_blocker_count": len(blockers), "answer_blockers": short} if blockers else {}
+
+
 def _import_receipt(a, index, saved, total, receipt, report, problems=(), restored=()):
     with open(os.path.join(a.work, "pack.json"), encoding="utf-8") as stream:
         blocks = json.load(stream).get("requested_blocks", [])
@@ -176,9 +205,18 @@ def _import_receipt(a, index, saved, total, receipt, report, problems=(), restor
             coverage = _scope_coverage(blocks, index, [])
     receipt.update(claims_so_far=total, checkpoint_status=saved["run_status"],
                    diagnostics=diagnostics, problem_count=len(problems))
+    if problems:
+        receipt["problems"] = []
+        for problem in problems[:3]:
+            example = dict(problem, ref=problem["ref"][:64])
+            if "claim_id" in example:
+                example["claim_id"] = example["claim_id"][:32]
+            receipt["problems"].append(example)
     blockers = [row for row in report if row.get("fix")]
     receipt["blocker_count"] = len(blockers)
     receipt["blockers"] = [{"claim_id": str(row["claim_id"])[:32], "fix": row["fix"][:3]} for row in blockers[:3]]
+    answer_blockers = [row for row in report if row.get("question_id")]
+    receipt.update(_answer_blocker_summary(answer_blockers))
     if coverage:
         receipt["coverage"] = coverage[:8]
         receipt["coverage_more"] = max(0, len(coverage) - 8)
@@ -189,8 +227,9 @@ def _import_receipt(a, index, saved, total, receipt, report, problems=(), restor
         receipt["next"] = "Continue with the requested items or finalize. Read diagnostics for details."
     if restored:
         receipt["restored_file_count"] = len(restored)
-    if not receipt.get("replayed_claims") or receipt["saved"] or not os.path.isfile(diagnostics_path):
+    if problems or not receipt.get("replayed_claims") or receipt["saved"] or not os.path.isfile(diagnostics_path):
         _publish_json(a.work, diagnostics, dict(receipt, check=report, problems=list(problems), coverage=coverage,
+                                               answer_blockers=answer_blockers,
                                                guard_restored=list(restored)), replace=True)
     print(json.dumps(receipt, ensure_ascii=False, separators=(",", ":")))
 
@@ -229,11 +268,16 @@ def _add(a):
     checked_answers = {str(answer["question_id"]): answer for answer in saved.get("answers") or []
                        if isinstance(answer, dict) and "question_id" in answer}
     for ans in answers:
-        identifier = str(ans.get("question_id") or ans.get("id") or "")
+        if not isinstance(ans, dict):
+            continue
+        identifier = str(ans.get("question_id") or ans.get("item_id") or ans.get("id") or "")
         verified = checked_answers.get(identifier)
         if verified:
             report.append({"answer": identifier, "status": verified["status"],
                            "evidence": [(e["match"], e.get("pid")) for e in verified["evidence"]]})
+    if answers:
+        report.extend(_answer_blockers(answer for answer in checked_answers.values()
+                                       if answer.get("answer") is not None or answer.get("evidence")))
     _import_receipt(a, idx, saved, total, {"saved": path, "claims_in_batch": len(rows), "answers_in_batch": len(answers),
                                          "replayed_claims": replayed}, report, restored=restored)
     return 0
@@ -290,7 +334,7 @@ def _apply(a, edits):
     os.makedirs(a.work, exist_ok=True)
     existing = draftio.load(a.work)[0]["claims"]
     made, problems = [], []
-    for ed in edits:
+    for row_number, ed in enumerate(edits, 1):
         if not isinstance(ed, dict):
             continue
         ref = str(ed.get("from") or ed.get("clause") or ed.get("ref") or "")
@@ -302,7 +346,16 @@ def _apply(a, edits):
         if not text and p and not part:
             text = tn.collapse(p["text"])
         if not text:
-            problems.append({"ref": ref, "problem": "no such clause; run np.py show <pid> to see refs"})
+            if ref.strip():
+                hint = "Unresolved selector. Run np.py show <pid> and correct the reference."
+            elif ed.get("evidence"):
+                hint = "Explicit evidence without a selector. Save this row with np.py add <batch-file>."
+            else:
+                hint = "Missing selector. Run np.py show <pid> and put a displayed reference in 'from'."
+            problem = {"row": row_number, "ref": ref, "problem": hint}
+            if ed.get("claim_id"):
+                problem["claim_id"] = str(ed["claim_id"])
+            problems.append(problem)
             continue
         stmt = tn.collapse(ed.get("statement") or text).strip(" ,;")
         stmt = stmt[:1].upper() + stmt[1:]
@@ -371,102 +424,6 @@ def _tables(a):
                       ensure_ascii=False, indent=1)
 
 
-def _section_title(title):
-    return re.sub(r"[\s:]+", " ", title.casefold()).strip()
-
-
-ABSTRACT_LABEL = re.compile(r"^\s*(?:a\s*b\s*s\s*t\s*r\s*a\s*c\s*t\b|摘\s*要)\s*[:：]?", re.I)
-ABSTRACT_END = re.compile(
-    r"^\s*(?:(?:\d+\.\s*)?(?:introduction|keywords?|index terms)\b|关键词|引言|"
-    r"the editors[’'] summary of this article\b)", re.I)
-
-
-def _structured_abstract_ids(paragraphs):
-    """Recover first-page body paragraphs under a standalone, spatially aligned abstract label."""
-    label_x = {}
-    matched = set()
-    for para in paragraphs:
-        box = para.get("bbox")
-        if para["page"] != 1 or not box:
-            continue
-        pid = para["pid"]
-        source = pid.split(":", 1)[0]
-        text = para["text"].strip()
-        if ABSTRACT_LABEL.fullmatch(text):
-            label_x[source] = box[0]
-            continue
-        if source not in label_x or abs(box[0] - label_x[source]) > 12:
-            continue
-        if ABSTRACT_END.match(text):
-            del label_x[source]
-        elif para["kind"] == "body":
-            matched.add(pid)
-    return matched
-
-
-def _matches_scope(para, requested):
-    if not requested:
-        return True
-    section = _section_title(para.get("section") or "")
-    text = para.get("text") or ""
-    number = re.fullmatch(r"(?:section\s+)?(\d+(?:\.\d+)*)", requested)
-    if number:
-        return bool(re.match(r"^" + re.escape(number[1]) + r"(?:\.|\s|$)", section))
-    if requested in section:
-        return True
-    if requested == "abstract":
-        return bool(para["page"] == 1 and ABSTRACT_LABEL.match(text) and not ABSTRACT_LABEL.fullmatch(text))
-    return _section_title(text[:220]).startswith(requested)
-
-
-def _scope_coverage(blocks, index, claims):
-    if not blocks:
-        return []
-    paragraphs = [para for para, *_ in index.paras]
-    grounded = set()
-    for claim in claims:
-        if not isinstance(claim, dict) or claim.get("support_status") not in {"supported", "partially_supported"}:
-            continue
-        for evidence in claim.get("evidence") or []:
-            if not isinstance(evidence, dict):
-                continue
-            if evidence.get("match") in {"exact", "fuzzy"} and evidence.get("page") is not None:
-                grounded.update(evidence.get("pids") or [evidence.get("pid")])
-
-    anchors = {}
-    for i, paragraph in enumerate(paragraphs):
-        for block in blocks:
-            bounds = block["page_range"]
-            title = _section_title(block["label"])
-            if (block.get("run_in") and (not bounds or bounds[0] <= paragraph["page"] <= bounds[1])
-                    and _section_title(paragraph["text"][:220]).startswith(title)):
-                anchors.setdefault(i, title)
-    abstract_ids = _structured_abstract_ids(paragraphs)
-    coverage = []
-    for block in blocks:
-        title = _section_title(block["label"])
-        bounds = block["page_range"]
-        active = None
-        found = []
-        for i, paragraph in enumerate(paragraphs):
-            if bounds and not bounds[0] <= paragraph["page"] <= bounds[1]:
-                active = None
-                continue
-            scope = (index.source_ids[i], paragraph.get("section"))
-            if i in anchors:
-                active = scope if title == anchors[i] else None
-            elif active != scope:
-                active = None
-            if paragraph["kind"] in {"heading", "reference", "fragment"}:
-                continue
-            if (active == scope or _matches_scope(paragraph, title)
-                    or (title == "abstract" and paragraph["pid"] in abstract_ids)):
-                found.append(paragraph["pid"])
-        coverage.append({"label": block["label"], "page_range": bounds, "first_pid": found[0] if found else None,
-                         "with_evidence": any(pid in grounded for pid in found)})
-    return coverage
-
-
 def _numbered_spans(text, limit=None):
     from nplib import textnorm as tn
 
@@ -484,7 +441,7 @@ def _numbered_spans(text, limit=None):
     return display
 
 
-def _scope(a, index):
+def _scope(a, index, blocks):
     requested = _section_title(" ".join(a.args))
     pages = set()
     if a.pages:
@@ -499,13 +456,20 @@ def _scope(a, index):
             print("Use a page range such as --pages 4-6,9.")
             return 2
     paragraphs = [para for para, *_ in index.paras]
-    abstract_ids = _structured_abstract_ids(paragraphs) if requested == "abstract" else set()
-    sections = [
-        para for para in paragraphs
-        if para["kind"] not in ("reference", "heading")
-        and (not pages or para["page"] in pages)
-        and (_matches_scope(para, requested) or para["pid"] in abstract_ids)
-    ]
+    run_in_labels = {_section_title(block["label"]) for block in blocks if block.get("run_in")}
+    if requested in run_in_labels:
+        # Resolve block ownership before filtering pages, since the anchor can be on an earlier page.
+        block_ids = set()
+        for block, paragraph_ids in _scope_block_paragraphs(blocks, index):
+            if block.get("run_in") and _section_title(block["label"]) == requested:
+                block_ids.update(paragraph_ids)
+        sections = [para for para in paragraphs if para["pid"] in block_ids]
+    else:
+        abstract_ids = _structured_abstract_ids(paragraphs) if requested == "abstract" else set()
+        sections = [para for para in paragraphs if para["kind"] not in ("reference", "heading")
+                    and (_matches_scope(para, requested) or para["pid"] in abstract_ids)]
+    if pages:
+        sections = [para for para in sections if para["page"] in pages]
     if a.query:
         positions = {p["pid"]: i for i, p in enumerate(index.search(a.query, top=len(index.paras)))}
         sections.sort(key=lambda p: positions.get(p["pid"], len(positions)))
@@ -629,16 +593,29 @@ def _finalization_receipt(a, result, output, elapsed):
              "issues": ["%s:%s" % (i["code"], i["severity"][0]) for i in c["quality_issues"]]}
             for c in result["claims"]]
     answers = [(x["question_id"], x["status"]) for x in result["answers"]]
+    not_reported = [x["question_id"] for x in result["answers"]
+                    if x["kind"] == "question" and x["status"] == "not_reported"]
+    answer_blockers = _answer_blockers(result["answers"])
     next_step = "Finalize to publish the checked result and exports."
     if a.cmd == "finalize":
-        next_step = ("Finish with the saved result and exports." if result["run_status"] == "success" else
-                     "Fix consequential gaps by item ID and finalize again, or keep the saved partial result.")
+        if result["run_status"] == "success":
+            next_step = "Finish now with the saved result and exports."
+            if not_reported:
+                next_step += " Use the saved uncertainty for not-reported items. Reserve positive evidence rows for supported findings."
+        else:
+            next_step = "Fix consequential gaps by item ID and finalize again, or keep the saved partial result."
     diagnostics = a.cmd + "-details.json"
     contract = result.get("contract_check") or {}
     trig = result["exports"].get("trig_check")
     details = {"run_status": result["run_status"], "status_reason": result["status_reason"],
                "claims": rows, "answers": answers, "contract_check": contract, "trig_check": trig,
                "written_to": output, "finalize_seconds": round(elapsed, 1), "next": next_step}
+    if answer_blockers:
+        details.update(answer_blocker_count=len(answer_blockers), answer_blockers=answer_blockers)
+    if not_reported:
+        details.update(not_reported_count=len(not_reported), not_reported_items=not_reported)
+    if result.get("scope_gaps"):
+        details["scope_gaps"] = result["scope_gaps"]
     _publish_json(a.work, diagnostics, details, replace=True)
     if a.all:
         return dict(details, diagnostics=diagnostics)
@@ -651,6 +628,12 @@ def _finalization_receipt(a, result, output, elapsed):
     missing = contract.get("unfilled_paths") or []
     invalid = contract.get("invalid_paths") or []
     receipt = {key: details[key] for key in ("run_status", "written_to", "finalize_seconds", "next")}
+    receipt.update(_answer_blocker_summary(answer_blockers))
+    if not_reported:
+        receipt.update(not_reported_count=len(not_reported),
+                       not_reported_items=[str(item)[:32] for item in not_reported[:3]])
+    if "scope_gaps" in details:
+        receipt["scope_gaps"] = [label[:96] for label in details["scope_gaps"][:8]]
     return dict(receipt, diagnostics=diagnostics, status_reason=details["status_reason"][:240],
                 claims_total=len(rows), answers_total=len(answers), blocker_count=len(blockers), blockers=blockers[:3],
                 contract_check={"unfilled_count": len(missing), "unfilled_paths": [p[:96] for p in missing[:4]],
@@ -704,21 +687,27 @@ def main(argv=None):
                             "ocr": source["extraction"].get("ocr"), "title": metadata.get("title"),
                             "year": metadata.get("year"), "identifier": metadata.get("doi") or metadata.get("arxiv_id"),
                             "metadata_missing": source["metadata_missing"]})
-        print(json.dumps({"case_id": pack["case_id"], "task_md": pack["task_path"],
-                          "sources": sources,
-                          "contract_fields": [f["name"] for f in pack["contract_fields"]],
-                          "problems": pack["problems"], "candidates": len(cands),
-                          "next": "Read %s, gather evidence for the first required items, then immediately run "
-                                  "np.py add or apply on the drafted batch."
-                                  % os.path.join(a.work, "hints.md")},
-                         ensure_ascii=False, indent=2))
+        receipt = {"case_id": pack["case_id"], "task_md": pack["task_path"], "sources": sources,
+                   "contract_fields": [f["name"] for f in pack["contract_fields"]],
+                   "problems": pack["problems"], "candidates": len(cands)}
+        if pack["task_items"]:
+            receipt["next"] = "Read the task and items.md. Save the supported answers with np.py add, then finalize."
+        elif pack.get("requested_blocks") and any(doc["paragraphs"] for doc in docs):
+            receipt["first_scope_args"] = prepare.scope_args(pack["requested_blocks"][0])
+            receipt["next"] = ("Read the task and pass first_scope_args to np.py as literal arguments. "
+                               "Save the first grounded finding with np.py apply. See hints.md for the other blocks.")
+        else:
+            receipt["next"] = "Read hints.md and save the first grounded finding with np.py apply or add."
+        print(json.dumps(receipt, ensure_ascii=False, indent=2))
         return 0
-    if a.cmd in ("find", "show", "scope", "locate"):
+    if a.cmd == "scope":
+        with open(os.path.join(a.work, "pack.json"), encoding="utf-8") as stream:
+            pack = json.load(stream)
+        return _scope(a, _index(a.work, pack=pack), pack.get("requested_blocks", []))
+    if a.cmd in ("find", "show", "locate"):
         idx = _index(a.work)
         q = " ".join(a.args)
-        if a.cmd == "scope":
-            return _scope(a, idx)
-        elif a.cmd == "find":
+        if a.cmd == "find":
             for p in idx.search(q, top=a.top):
                 print("[%s] (%s) %s\n" % (p["pid"], p.get("section") or "-", p["text"][:700]))
         elif a.cmd == "show":

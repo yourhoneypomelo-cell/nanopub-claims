@@ -1,5 +1,6 @@
 """Step 1: read the case, extract every material, write the agent's reading pack and an early partial result."""
 import datetime
+import json
 import os
 import re
 
@@ -42,6 +43,15 @@ def requested_blocks(task):
                     blocks[-1]["page_range"] = pages
         blocks.append({"label": title, "page_range": pages, "run_in": bool(cited_title)})
     return blocks if len(blocks) >= 2 else []
+
+
+def scope_args(block):
+    """Give the agent a bounded first read, with the source label as a literal argument."""
+    args = ["scope", block["label"]]
+    if block["page_range"]:
+        first, last = block["page_range"]
+        args += ["--pages", str(first) if first == last else f"{first}-{last}"]
+    return args + ["--top", "2", "--spans"]
 
 
 def _sec_w(section):
@@ -241,6 +251,9 @@ def run(input_dir, work, output):
         if items:
             f.write("- Case items to decide (answer each by id): %s\n" % ", ".join(
                 "%s (%s)" % (it["item_id"], it["kind"]) for it in items))
+            f.write("- Read `items.md`, save the evidence-backed answers or verdicts with one `np.py add` "
+                    "batch, then finalize. If an item still needs research, save the supported items first. "
+                    "Use the item ID to repair that item.\n")
         if any(d["paragraphs"] for d in docs):
             f.write("- To draft claims, use `np.py apply <batch-file>` with clause references or "
                     "`np.py add <batch-file>` with exact quotes. "
@@ -253,10 +266,10 @@ def run(input_dir, work, output):
                     f.write("\n## First pass through the requested sections\n\n"
                             "Save one supported key finding per section or page block before repairing individual claims. "
                             "Use the original task for any scope this list misses.\n\n")
+                    f.write("Pass each JSON list below as separate arguments to `np.py`. Treat the section "
+                            "label as literal text. Save the first supported finding before reading further.\n\n")
                     for block in blocks:
-                        pages = block["page_range"]
-                        page_hint = " (PDF pages %d–%d)" % tuple(pages) if pages else ""
-                        f.write("- %s%s\n" % (block["label"], page_hint))
+                        f.write("- %s\n" % json.dumps(scope_args(block), ensure_ascii=False))
                 f.write("- Minimal claim batch. Replace the example values with the actual claim and evidence. "
                         "Save it as a UTF-8 file in the work directory and run `np.py apply <batch-file>`.\n\n"
                         "```json\n"
@@ -264,11 +277,14 @@ def run(input_dir, work, output):
                         '"subject":"Treatment","relation":"decreases","object":"observed error"}]}\n'
                         "```\n")
         steps = []
-        if any(d["paragraphs"] for d in docs):
-            steps.append("`np.py show <pid>` on the in-scope paragraph(s) (see sections.md)")
         if items:
-            steps.append("read items.md (each item with its likely paragraphs)")
-        steps += ["save grounded drafts in batches", "`np.py finalize`"]
+            steps += ["read `items.md`", "save answers with `np.py add`"]
+        elif blocks:
+            steps += ["read the first requested block", "save a grounded claim with `np.py apply`"]
+        elif any(d["paragraphs"] for d in docs):
+            steps += ["open an in-scope paragraph with `np.py show <pid>` (see `sections.md`)",
+                      "save a grounded claim with `np.py apply`"]
+        steps.append("`np.py finalize`")
         f.write("- Suggested steps: %s.\n" % " -> ".join(steps))
         if any((s.get("extraction") or {}).get("ocr") for s in sources):
             f.write("\nFor scanned pages, review the available OCR text and check ambiguous readings against the page "

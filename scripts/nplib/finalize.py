@@ -5,12 +5,14 @@ quotes are re-located in the extracted text, numbers are re-checked, relations a
 vocabulary, and support status and confidence are computed here, not copied from the draft.
 """
 import datetime
+import hashlib
 import json
 import os
 import re
 import tempfile
 
 from . import align, caseio, draftio, export, quality, shape, snapshot, textnorm as tn
+from .scope import _scope_coverage
 
 HERE = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 
@@ -163,15 +165,17 @@ def bind_evidence(c, index, vocab):
             if tp:
                 quote, hint = tn.collapse(tp["text"]), tpid.strip()
         ref = e.get("clause") or e.get("ref") or e.get("sentence_ref")
+        exact_at_hint = False
         if ref and "#" in str(ref):
             rpid, rpart = str(ref).split("#", 1)
             rp = index.get(rpid.strip())
             rtext = tn.clause_ref_text(rp["text"], rpart) if rp else None
             if rtext:
                 quote, hint = tn.collapse(rtext), rpid.strip()
+                exact_at_hint = len(tn.compact(quote)) < 6
             else:
                 e = dict(e, _bad_ref=str(ref))
-        loc = (index.locate(quote, hint_pid=hint, source_id=source_id) if quote else
+        loc = (index.locate(quote, hint_pid=hint, source_id=source_id, exact_at_hint=exact_at_hint) if quote else
                {"match": "not_found", "reason": "empty quote"})
         p = index.get(loc.get("pid")) if loc.get("pid") else None
         ev = {"evidence_id": "%s-E%d" % (c["claim_id"], j), "quote_submitted": quote, "span": loc.get("span"),
@@ -470,8 +474,17 @@ def run(work, output, draft_path=None, *, canonical=False, checkpoint=False, gua
         run_status, reason = draft["run_status"], draft.get("status_reason") or reason
     if run_status == "success" and any(a.get("number_check") for a in answers if a["kind"] == "question"):
         run_status, reason = "partial", "Some answer values are missing from the quoted evidence."
+    scope_gaps = []
+    if run_status in ("success", "partial") and not items and n:
+        coverage = _scope_coverage(pack.get("requested_blocks", []), index, claims)
+        if coverage and all(block["first_pid"] for block in coverage):
+            scope_gaps = [block["label"] for block in coverage if not block["with_evidence"]]
+            if scope_gaps:
+                run_status = "partial"
+                reason += ". No supported findings were saved for: " + ", ".join(scope_gaps) + "."
+                uncertainties.extend("No supported finding saved for " + label + "." for label in scope_gaps)
     if run_status == "success" and checkpoint:
-        run_status, reason = "partial", "Validated draft saved. Finalization writes the complete exports."
+        run_status, reason = "partial", "Validated draft saved. Finalization completes the review and report."
     created = datetime.datetime.utcnow().replace(microsecond=0).isoformat() + "Z"
     result = {
         "case_id": pack["case_id"], "run_status": run_status, "status_reason": reason,
@@ -493,8 +506,13 @@ def run(work, output, draft_path=None, *, canonical=False, checkpoint=False, gua
         "generated_at": created,
         "skill": {"name": "nanopub-claims", "version": "1.0.0", "vocab_version": vocab["version"]},
     }
+    if scope_gaps:
+        result["scope_gaps"] = scope_gaps
     if checkpoint:
-        result["exports"] = {}
+        if claims or os.path.isfile(os.path.join(output, "claims.json")):
+            del result["exports"]["report"]
+        else:
+            result["exports"] = {}
     else:
         try:
             docs_by_sid = {s["source_id"]: docs[i] for i, s in enumerate(pack["sources"]) if i < len(docs)}
@@ -508,21 +526,18 @@ def run(work, output, draft_path=None, *, canonical=False, checkpoint=False, gua
     contract = pack.get("contract_raw")
     if contract is None and pack.get("contract_fields"):
         contract = [f["name"] for f in pack["contract_fields"]]
-    delivered = project_contract(contract, result, draft)
+    delivered = project_contract(contract, result, draft, task_items=items)
     if checkpoint:
         os.makedirs(output, exist_ok=True)
-        _write_result(output, delivered)
-        # The new draft result intentionally supersedes any earlier finalized snapshot.
-        try:
-            os.unlink(os.path.join(work, "result.sha256"))
-        except FileNotFoundError:
-            pass
+        artifacts = _core_exports(result, vocab, created) if result["exports"] else {}
+        artifacts["result.json"] = json.dumps(delivered, ensure_ascii=False, indent=2)
+        _publish_artifacts(output, artifacts, invalidate=os.path.join(work, "result.sha256"))
     else:
         write_all(result, vocab, output, created, delivered, guard_work=work if guarded else None)
     return result if canonical else delivered
 
 
-def project_contract(contract, result, draft):
+def project_contract(contract, result, draft, *, task_items=None):
     """Project the requested representation without changing rows consumed by RDF and CSV exports."""
     if not contract:
         return result
@@ -535,7 +550,7 @@ def project_contract(contract, result, draft):
     taken = []
 
     def project():
-        filled, missing = shape.fill(contract, result, np_ids)
+        filled, missing = shape.fill(contract, result, np_ids, task_items=task_items)
         for field in field_defs:
             name = field["name"]
             spec = specs.get(name) if isinstance(specs, dict) else (
@@ -583,46 +598,53 @@ def project_contract(contract, result, draft):
     return delivered
 
 
+def _publish_artifacts(output, artifacts, *, invalidate=None):
+    """Stage all text first, then replace each complete file in caller-supplied order."""
+    with tempfile.TemporaryDirectory(dir=output, prefix=".nanopub-") as staging:
+        for name, contents in artifacts.items():
+            with open(os.path.join(staging, name), "w", encoding="utf-8", newline="\n") as stream:
+                stream.write(contents)
+        if invalidate is not None:
+            # Once any artifact changes, a previous final hash cannot restore the old result.
+            try:
+                os.unlink(invalidate)
+            except FileNotFoundError:
+                pass
+        for name in artifacts:
+            os.replace(os.path.join(staging, name), os.path.join(output, name))
+
+
 def _write_result(output, result):
     text = json.dumps(result, ensure_ascii=False, indent=2)
-    temp = None
-    try:
-        with tempfile.NamedTemporaryFile("w", dir=output, encoding="utf-8", newline="\n", delete=False) as f:
-            temp = f.name
-            f.write(text)
-        os.replace(temp, os.path.join(output, "result.json"))
-    finally:
-        if temp is not None and os.path.exists(temp):
-            os.unlink(temp)
+    _publish_artifacts(output, {"result.json": text})
     return text
+
+
+def _core_exports(result, vocab, created):
+    return {
+        "claims.json": json.dumps({"case_id": result["case_id"], "claims": result["claims"],
+                                   "sources": result["sources"]}, ensure_ascii=False, indent=2),
+        "claims.jsonl": "\n".join(json.dumps(c, ensure_ascii=False) for c in result["claims"]) + "\n",
+        "nanopubs.trig": export.trig(result, vocab, created),
+        "nanopubs.jsonld": json.dumps(export.jsonld(result, vocab), ensure_ascii=False, indent=2),
+        "claims.csv": export.csv_text(result),
+    }
 
 
 def write_all(result, vocab, output, created, delivered, guard_work=None):
     os.makedirs(output, exist_ok=True)
-
-    def w(name, text):
-        with open(os.path.join(output, name), "w", encoding="utf-8", newline="\n") as f:
-            f.write(text)
-
-    _write_result(output, delivered)
-    w("claims.json", json.dumps({"case_id": result["case_id"], "claims": result["claims"],
-                                 "sources": result["sources"]}, ensure_ascii=False, indent=2))
-    w("claims.jsonl", "\n".join(json.dumps(c, ensure_ascii=False) for c in result["claims"]) + "\n")
-    trig = export.trig(result, vocab, created)
-    w("nanopubs.trig", trig)
-    w("nanopubs.jsonld", json.dumps(export.jsonld(result, vocab), ensure_ascii=False, indent=2))
-    w("claims.csv", export.csv_text(result))
-    probs, triples = export.parse_check_trig(trig)
+    artifacts = _core_exports(result, vocab, created)
+    probs, triples = export.parse_check_trig(artifacts["nanopubs.trig"])
     result["exports"]["trig_check"] = {"problems": probs, "rdflib_triples": triples}
-    text = _write_result(output, delivered)
-    w("report.md", report(result))
+    artifacts["report.md"] = report(result)
+    text = json.dumps(delivered, ensure_ascii=False, indent=2)
+    artifacts["result.json"] = text
+    marker = os.path.join(guard_work, "result.sha256") if guard_work else None
+    _publish_artifacts(output, artifacts, invalidate=marker)
     # keep a checked copy outside the output dir so a hand edit of result.json can be detected and undone
     if guard_work:
-        import hashlib
-        with open(os.path.join(guard_work, "result.checked.json"), "w", encoding="utf-8", newline="\n") as f:
-            f.write(text)
-        with open(os.path.join(guard_work, "result.sha256"), "w") as f:
-            f.write(hashlib.sha256(text.encode("utf-8")).hexdigest())
+        _publish_artifacts(guard_work, {"result.checked.json": text,
+                                        "result.sha256": hashlib.sha256(text.encode("utf-8")).hexdigest()})
 
 
 def guard(work, output):
