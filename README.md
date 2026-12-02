@@ -9,6 +9,21 @@ bibliographic provenance, and writes the case's `result.json` and nanopublicatio
 stores the source's own span) · 追得回 (DOI/title/authors/year/version with where each was found, file
 SHA-256, printed page numbers) · 读得懂 (contract-shaped JSON, TriG/JSON-LD nanopublications, CSV, report).
 
+## 中文导读
+
+| 题目关注点 | 本 Skill 的做法 | 可核验的产物 |
+| --- | --- | --- |
+| 拆得细 | SKILL.md 给出原子断言判据（一事实、一主体一关系一客体、保留条件/限定/对照组/单位、保留对冲与否定、他人研究标为 background、作者解释标为 interpretation） | `result.json` 每条断言的 `text/subject/predicate/object/qualifiers/kind/certainty` |
+| 对得上 | Agent 只抄原文片段，脚本在抽取文本中定位并替换为原文自身的片段，记录 PDF 页码、印刷页码、章节、段落 id、字符偏移；数字必须出现在证据中；同段落中的上下文数字自动补证 | `evidence_quote/page/section/paragraph/locator`，`evidence/*.png` 高亮页 |
+| 追得回 | 题名、作者、年份、DOI/arXiv、期刊、版本逐项记录“在哪里找到的”；文件 SHA-256；DOI 作为 nanopub 的 `prov:wasDerivedFrom` | `source.found_at`，`nanopubs.trig` provenance 图 |
+| 读得懂 | 按案例 `output_contract`（JSON Schema / 字段说明 / 字段列表，中英文）自动填充并校验；导出 TriG、JSON-LD、CSV、报告 | `result.json`、`nanopubs.trig`（rdflib 可解析）、`assertions.csv`、`report.md` |
+| 质量检查 | 按题面五类问题汇总：断言过宽、证据不足、关系类型错误、主体混淆、来源缺失（另有证据非最小、重复、超范围） | `result.json.quality_summary`，`report.md` 分类表，检查码见 `docs/RULES.md` |
+| 异常处理 | 扫描件自动 OCR 并标注；无材料/无文本层给出 `cannot_determine`；找不到证据的断言被阻断并进入 `unresolved`；未报告项 `not_reported`；冲突与字段缺失逐项列出 | `status_reason`、`uncertainties`/`unresolved`、`limitations`、`change_log` |
+
+调用：`python3 /skills/weekly-skill/scripts/np.py prepare` → 读 `/app/work/scope.md` → 写 `draft-01.json` →
+`np.py build`（看到 READY 即停止）。字段字典 `docs/FIELDS.md`，规则与检查码 `docs/RULES.md`，谓词表
+`docs/PREDICATES.md`，实测对照 `docs/BENCHMARK.md`，示例 `examples/`（合成示例，非正式案例结果）。
+
 ## How it works
 
 ```

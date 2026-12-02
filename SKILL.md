@@ -28,8 +28,13 @@ python3 $S/np.py prepare                # defaults: --input /input --work /app/w
    write one draft file per requested block (draft-01, draft-02, …), at most ~15 rows each, and build after
    each so a result is always saved. Make the first build within about six tool calls.
 4. **Fix** every `ERROR` line: write the corrected rows with the same `id` in the next draft file (later
-   files replace earlier rows; `{"id":"A7","delete":true}` removes one). Build again. Stop when build prints
-   `READY`, or when only warnings remain that you judge harmless. Do not loop on wording.
+   files replace earlier rows; `{"id":"A7","delete":true}` removes one). Build again. When build prints
+   `READY`, finish with a two-line summary: the outputs are already complete and verified, so do not open
+   `result.json` or the exports to check them, and do not loop on wording. `READY*` means coverage of some
+   requested part could not be mapped: add assertions for it if you have none, otherwise stop.
+
+Quotes are matched on letters and digits only: spacing, line breaks, hyphenation, quote marks and broken PDF
+symbols (`¼` for `=`, `,` for `<`) do not need to be reproduced exactly, so never inspect raw characters.
 
 Budget: 64 model requests, 900 s, 16,384 tokens per reply (reasoning included). Keep each reply short; never
 paste the whole paper into a reply.

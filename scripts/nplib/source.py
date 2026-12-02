@@ -492,10 +492,20 @@ SPLIT_WORDS = re.compile(r"\b(decompos\w*|split\w*|atomic|assertions?|claims?|na
 def items_of(case):
     """Questions or statements supplied by the case: [{'id','text','kind'}]."""
     out = []
-    for key, kind in (("questions", "question"), ("question", "question"), ("queries", "question"),
-                      ("assertions", "statement"), ("claims", "statement"), ("statements", "statement"),
-                      ("claims_to_verify", "statement"), ("items", None), ("问题", "question"),
-                      ("待核验断言", "statement"), ("断言", "statement")):
+    known = [("questions", "question"), ("question", "question"), ("queries", "question"),
+             ("assertions_to_check", "statement"), ("assertions_to_verify", "statement"),
+             ("claims_to_check", "statement"), ("claims_to_verify", "statement"), ("statements_to_verify", "statement"),
+             ("statements_to_check", "statement"), ("assertions", "statement"), ("claims", "statement"),
+             ("statements", "statement"), ("items", None), ("问题", "question"), ("待核验断言", "statement"),
+             ("断言", "statement"), ("待核验陈述", "statement")]
+    for k, v in case.items():  # any other list of {id, text}-like objects
+        if (k not in dict(known) and k not in ("output_contract", "material", "materials") and isinstance(v, list)
+                and v and isinstance(v[0], dict) and any(x in v[0] for x in ("id", "qid", "claim_id"))):
+            kind = "question" if re.search(r"quest|问", k, re.I) else "statement" if re.search(
+                r"assert|claim|statement|verif|check|断言|核", k, re.I) else None
+            if kind:
+                known.append((k, kind))
+    for key, kind in known:
         v = case.get(key)
         if not v:
             continue

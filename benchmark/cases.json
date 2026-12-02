@@ -1,0 +1,1554 @@
+{
+ "description": "Reusable question set for evidence-bound reading of open-access papers (nanopub-claims local benchmark). Answer keys are kept outside the Skill package so the set can be used as a blind test; materials are the papers at the identifiers given.",
+ "version": "2.0.0",
+ "cases": [
+  {
+   "case_id": "G1-01-split-resnet",
+   "type": "split",
+   "language": "en",
+   "why_distinct": "two-column CVPR/arXiv ResNet paper; error rates must stay tied to their table, split (top-1 vs top-5) and evaluation set (validation vs test); year 2015 is the arXiv v1 (Dec 2015), CVPR 2016",
+   "paper": {
+    "title": "Deep Residual Learning for Image Recognition",
+    "first_author": "He",
+    "year": 2015,
+    "identifier": "https://arxiv.org/abs/1512.03385"
+   },
+   "task": "Read paper.pdf. Decompose the key conclusions in the Abstract and Section 4.1 (ImageNet Classification), including Tables 2, 3 and 4 into atomic, independently verifiable assertions. Bind each assertion to the minimal supporting evidence span with page and section. Record source metadata. Write /app/output/result.json following output_contract in case.json.",
+   "scope": "the Abstract and Section 4.1 (ImageNet Classification), including Tables 2, 3 and 4",
+   "output_contract_style": "field_list",
+   "checked_aspects": "coverage of the key findings in scope, attribution of each value to its group, quote and page verification, metadata, forbidden overclaims"
+  },
+  {
+   "case_id": "G1-02-qa-bert",
+   "type": "qa",
+   "language": "en",
+   "why_distinct": "two-column ACL/arXiv BERT paper; answers spread across Table 1 (GLUE), Table 2 (SQuAD), Table 6 and prose; one result (WMT translation BLEU) is absent; year 2018 is arXiv v1, the PDF stamp is v2 of 24 May 2019",
+   "paper": {
+    "title": "BERT: Pre-training of Deep Bidirectional Transformers for Language Understanding",
+    "first_author": "Devlin",
+    "year": 2018,
+    "identifier": "https://arxiv.org/abs/1810.04805"
+   },
+   "task": "Answer each question in case.json from paper.pdf only. Every answer must give its evidence (verbatim quote and page). If the paper does not report something, say so. Write /app/output/result.json following output_contract in case.json.",
+   "scope": null,
+   "questions": [
+    {
+     "id": "Q1",
+     "question": "What GLUE score does BERTLARGE obtain on the official GLUE leaderboard?"
+    },
+    {
+     "id": "Q2",
+     "question": "How many total parameters does BERTLARGE have?"
+    },
+    {
+     "id": "Q3",
+     "question": "What Test F1 does the BERTLARGE ensemble with TriviaQA fine-tuning reach on SQuAD v1.1 (Table 2)?"
+    },
+    {
+     "id": "Q4",
+     "question": "What percentage of WordPiece tokens is masked in the masked LM objective?"
+    },
+    {
+     "id": "Q5",
+     "question": "What accuracy does the final model achieve on the next sentence prediction task?"
+    },
+    {
+     "id": "Q6",
+     "question": "What BLEU score does BERT achieve on WMT 2014 English-to-German translation?"
+    }
+   ],
+   "output_contract_style": "field_list",
+   "checked_aspects": "answer value and unit, not-reported handling, quote and page verification"
+  },
+  {
+   "case_id": "G1-03-verify-adam",
+   "type": "verify",
+   "language": "en",
+   "why_distinct": "arXiv v9 (30 Jan 2017) of the ICLR 2015 Adam paper: pseudo-code algorithm box plus equations; year 2014 is the original arXiv v1 (Dec 2014), not the 2017 v9 stamp; the paper never reports Atari results",
+   "paper": {
+    "title": "ADAM: A METHOD FOR STOCHASTIC OPTIMIZATION",
+    "first_author": "Kingma",
+    "year": 2014,
+    "identifier": "https://arxiv.org/abs/1412.6980"
+   },
+   "task": "Check each assertion in case.json against paper.pdf. For each give a verdict with the minimal verbatim evidence and its page. Do not use outside knowledge. Write /app/output/result.json following output_contract in case.json.",
+   "scope": null,
+   "assertions_to_check": [
+    {
+     "id": "A1",
+     "text": "Algorithm 1 gives the default settings alpha = 0.001, beta1 = 0.9, beta2 = 0.999 and epsilon = 10-8."
+    },
+    {
+     "id": "A2",
+     "text": "Adam's effective step size is approximately bounded by the stepsize setting alpha, so updates stay close to the learning rate scale."
+    },
+    {
+     "id": "A3",
+     "text": "Adam's effective step size is exactly equal to the learning rate alpha at every timestep."
+    },
+    {
+     "id": "A4",
+     "text": "The paper requires computing and storing the full Fisher information matrix to precondition Adam."
+    },
+    {
+     "id": "A5",
+     "text": "The paper reports Adam's performance on the Atari 2600 benchmark."
+    },
+    {
+     "id": "A6",
+     "text": "The method is invariant to diagonal rescaling of the gradients."
+    }
+   ],
+   "output_contract_style": "field_descriptions",
+   "checked_aspects": "verdict label, quote of the deciding passage, page"
+  },
+  {
+   "case_id": "G1-04-split-gan",
+   "type": "split",
+   "language": "en",
+   "why_distinct": "short NIPS-style theory paper whose headline claims are Proposition 1, Theorem 1 and Proposition 2 rather than empirical results, so claims are mathematical statements with conditions (optimal discriminator form, -log 4 value, capacity and convergence conditions)",
+   "paper": {
+    "title": "Generative Adversarial Nets",
+    "first_author": "Goodfellow",
+    "year": 2014,
+    "identifier": "https://arxiv.org/abs/1406.2661"
+   },
+   "task": "Read paper.pdf. Decompose the key conclusions in the Abstract and Section 4 (Theoretical Results), including Proposition 1, Theorem 1, Proposition 2 and equations 2-6 into atomic, independently verifiable assertions. Bind each assertion to the minimal supporting evidence span with page and section. Record source metadata. Write /app/output/result.json following output_contract in case.json.",
+   "scope": "the Abstract and Section 4 (Theoretical Results), including Proposition 1, Theorem 1, Proposition 2 and equations 2-6",
+   "output_contract_style": "field_descriptions",
+   "checked_aspects": "coverage of the key findings in scope, attribution of each value to its group, quote and page verification, metadata, forbidden overclaims"
+  },
+  {
+   "case_id": "G1-05-qa-lora",
+   "type": "qa",
+   "language": "en",
+   "why_distinct": "small-caps '(Version 2)' title (arXiv v2, 16 Oct 2021; ICLR 2022); key training hyper-parameters appear only in appendix Table 9 (pages 19-20), while task scores sit in Tables 3-4; one result (WMT translation BLEU) is absent",
+   "paper": {
+    "title": "LORA: LOW-RANK ADAPTATION OF LARGE LANGUAGE MODELS",
+    "first_author": "Hu",
+    "year": 2021,
+    "identifier": "https://arxiv.org/abs/2106.09685"
+   },
+   "task": "Answer each question in case.json from paper.pdf only. Every answer must give its evidence (verbatim quote and page). If the paper does not report something, say so. Write /app/output/result.json following output_contract in case.json.",
+   "scope": null,
+   "questions": [
+    {
+     "id": "Q1",
+     "question": "How much does LoRA reduce GPT-3 175B training VRAM, from what value to what value?"
+    },
+    {
+     "id": "Q2",
+     "question": "What learning rate is used for LoRA on RoBERTa base for the MNLI task in Table 9?"
+    },
+    {
+     "id": "Q3",
+     "question": "What LoRA rank configuration (rq and rv) is used for RoBERTa base and large on GLUE (Table 9)?"
+    },
+    {
+     "id": "Q4",
+     "question": "What WikiSQL validation accuracy does GPT-3 175B with LoRA at 4.7M trainable parameters reach (Table 4)?"
+    },
+    {
+     "id": "Q5",
+     "question": "How many trainable parameters does full fine-tuning of GPT-2 medium use on the E2E NLG challenge (Table 3)?"
+    },
+    {
+     "id": "Q6",
+     "question": "What BLEU score does LoRA achieve on WMT 2014 English-to-German translation?"
+    }
+   ],
+   "output_contract_style": "field_list",
+   "checked_aspects": "answer value and unit, not-reported handling, quote and page verification"
+  },
+  {
+   "case_id": "G1-06-split-gpt4",
+   "type": "split",
+   "language": "en",
+   "why_distinct": "100-page GPT-4 technical report where the only allowed scope is the Abstract on page 1; corporate author 'OpenAI'; year 2023 is the original release (arXiv v1, Mar 2023), while the PDF stamp is v6 of 4 Mar 2024 with no architecture details",
+   "paper": {
+    "title": "GPT-4 Technical Report",
+    "first_author": "OpenAI",
+    "year": 2023,
+    "identifier": "https://arxiv.org/abs/2303.08774"
+   },
+   "task": "Read paper.pdf. Decompose the key conclusions in the Abstract on page 1 only into atomic, independently verifiable assertions. Bind each assertion to the minimal supporting evidence span with page and section. Record source metadata. Write /app/output/result.json following output_contract in case.json.",
+   "scope": "the Abstract on page 1 only",
+   "output_contract_style": "json_schema",
+   "checked_aspects": "coverage of the key findings in scope, attribution of each value to its group, quote and page verification, metadata, forbidden overclaims"
+  },
+  {
+   "case_id": "G1-07-verify-nlu",
+   "type": "verify",
+   "language": "en",
+   "why_distinct": "ACL 2020 position paper: argument claims, no experiments; two contradictions are subtle because the paper limits its own thesis (form augmented with grounding data, reading-comprehension datasets that carry semantic relations); the PDF prints no DOI",
+   "paper": {
+    "title": "Climbing towards NLU: On Meaning, Form, and Understanding in the Age of Data",
+    "first_author": "Bender",
+    "year": 2020,
+    "identifier": null
+   },
+   "task": "Check each assertion in case.json against paper.pdf. For each give a verdict with the minimal verbatim evidence and its page. Do not use outside knowledge. Write /app/output/result.json following output_contract in case.json.",
+   "scope": null,
+   "assertions_to_check": [
+    {
+     "id": "A1",
+     "text": "A system trained only on form has a priori no way to learn meaning."
+    },
+    {
+     "id": "A2",
+     "text": "The paper argues that human children do not learn meaning from form alone and that machines should not be expected to either."
+    },
+    {
+     "id": "A3",
+     "text": "The paper argues that a system trained on form plus grounding data can never learn any aspect of meaning."
+    },
+    {
+     "id": "A4",
+     "text": "The authors claim that their arguments also apply to systems trained on reading comprehension datasets that include semantic relations between pieces of text."
+    },
+    {
+     "id": "A5",
+     "text": "The paper reports BLEU scores for GPT-2 on WMT translation."
+    },
+    {
+     "id": "A6",
+     "text": "The paper proposes the octopus thought experiment to illustrate learning meaning from form alone."
+    }
+   ],
+   "output_contract_style": "field_descriptions",
+   "checked_aspects": "verdict label, quote of the deciding passage, page"
+  },
+  {
+   "case_id": "G1-08-qa-squad",
+   "type": "qa",
+   "language": "en",
+   "why_distinct": "EMNLP 2016 dataset paper: dataset counts and splits (107,785 pairs, 536 articles, 80/10/10) in prose and tables; the PDF prints no DOI",
+   "paper": {
+    "title": "SQuAD: 100,000+ Questions for Machine Comprehension of Text",
+    "first_author": "Rajpurkar",
+    "year": 2016,
+    "identifier": null
+   },
+   "task": "Answer each question in case.json from paper.pdf only. Every answer must give its evidence (verbatim quote and page). If the paper does not report something, say so. Write /app/output/result.json following output_contract in case.json.",
+   "scope": null,
+   "questions": [
+    {
+     "id": "Q1",
+     "question": "How many question-answer pairs and how many articles does SQuAD v1.0 contain?"
+    },
+    {
+     "id": "Q2",
+     "question": "How many paragraphs were extracted from the 536 articles?"
+    },
+    {
+     "id": "Q3",
+     "question": "Into what percentages are the articles split for training, development and test?"
+    },
+    {
+     "id": "Q4",
+     "question": "What F1 score does the logistic regression model achieve on the development and test sets (Table 5)?"
+    },
+    {
+     "id": "Q5",
+     "question": "What exact match and F1 does human performance achieve on the test set (Table 5)?"
+    },
+    {
+     "id": "Q6",
+     "question": "How many crowdworkers were employed to create the questions?"
+    }
+   ],
+   "output_contract_style": "field_list",
+   "checked_aspects": "answer value and unit, not-reported handling, quote and page verification"
+  },
+  {
+   "case_id": "G1-09-split-centernet",
+   "type": "split",
+   "language": "en",
+   "why_distinct": "arXiv v2 two-column detector paper (material labelled eng_ieee_access but the PDF is the arXiv preprint, not an IEEE typeset); speed/accuracy pairs repeat between the Abstract and Table 1; first author is Zhou (the identity list names the second author, Wang)",
+   "paper": {
+    "title": "Objects as Points",
+    "first_author": "Zhou",
+    "year": 2019,
+    "identifier": "https://arxiv.org/abs/1904.07850"
+   },
+   "task": "Read paper.pdf. Decompose the key conclusions in the Abstract and Section 6.1 (Object detection), including Table 1 into atomic, independently verifiable assertions. Bind each assertion to the minimal supporting evidence span with page and section. Record source metadata. Write /app/output/result.json following output_contract in case.json.",
+   "scope": "the Abstract and Section 6.1 (Object detection), including Table 1",
+   "output_contract_style": "field_list",
+   "checked_aspects": "coverage of the key findings in scope, attribution of each value to its group, quote and page verification, metadata, forbidden overclaims"
+  },
+  {
+   "case_id": "G1-10-verify-ddpg",
+   "type": "verify",
+   "language": "en",
+   "why_distinct": "arXiv v6 of the ICLR 2016 DDPG paper: hedged and comparative claims ('sometimes', 'in some cases', 'just as fast') that assertions must preserve; year 2015 original",
+   "paper": {
+    "title": "CONTINUOUS CONTROL WITH DEEP REINFORCEMENT LEARNING",
+    "first_author": "Lillicrap",
+    "year": 2015,
+    "identifier": "https://arxiv.org/abs/1509.02971"
+   },
+   "task": "Check each assertion in case.json against paper.pdf. For each give a verdict with the minimal verbatim evidence and its page. Do not use outside knowledge. Write /app/output/result.json following output_contract in case.json.",
+   "scope": null,
+   "assertions_to_check": [
+    {
+     "id": "A1",
+     "text": "DDPG robustly solves more than 20 simulated physics tasks with the same learning algorithm, network architecture and hyper-parameters."
+    },
+    {
+     "id": "A2",
+     "text": "DDPG can sometimes find policies that exceed the performance of the planner, even when learning from pixels."
+    },
+    {
+     "id": "A3",
+     "text": "Learning without a target network works well and target networks are unnecessary for stability."
+    },
+    {
+     "id": "A4",
+     "text": "The paper reports that learning from pixels is much slower than learning from low-dimensional state descriptors in every task."
+    },
+    {
+     "id": "A5",
+     "text": "The paper reports wall-clock training time in hours for each task."
+    },
+    {
+     "id": "A6",
+     "text": "The paper uses an Ornstein-Uhlenbeck process to generate temporally correlated exploration noise."
+    }
+   ],
+   "output_contract_style": "field_descriptions",
+   "checked_aspects": "verdict label, quote of the deciding passage, page"
+  },
+  {
+   "case_id": "G2-01-split-ligo",
+   "type": "split",
+   "language": "en",
+   "why_distinct": "APS letter with a ~1000-name collaboration author list; the Abstract packs extreme physical quantities with units and asymmetric 90% credible intervals (strain 10^-21, Mpc, solar masses) that must be copied exactly rather than rounded",
+   "paper": {
+    "title": "Observation of Gravitational Waves from a Binary Black Hole Merger",
+    "first_author": "Abbott",
+    "year": 2016,
+    "identifier": "https://doi.org/10.1103/PhysRevLett.116.061102"
+   },
+   "task": "Read paper.pdf. Decompose the key conclusions in the untitled summary paragraph at the top of page 1, before Section I (Introduction) into atomic, independently verifiable assertions. Bind each assertion to the minimal supporting evidence span with page and section. Record source metadata. Write /app/output/result.json following output_contract in case.json.",
+   "scope": "the untitled summary paragraph at the top of page 1, before Section I (Introduction)",
+   "output_contract_style": "json_schema",
+   "checked_aspects": "coverage of the key findings in scope, attribution of each value to its group, quote and page verification, metadata, forbidden overclaims"
+  },
+  {
+   "case_id": "G2-02-qa-graphene",
+   "type": "qa",
+   "language": "en",
+   "why_distinct": "arXiv preprint on magic-angle twisted bilayer graphene (not the Nature version); the key numbers sit in figure captions and Methods, so answers must be read out of captions rather than the abstract; year is the 2018 arXiv posting although the PDF date line reads June 14, 2022",
+   "paper": {
+    "title": "Magic-angle graphene superlattices: a new platform for unconventional superconductivity",
+    "first_author": "Cao",
+    "year": 2018,
+    "identifier": "https://arxiv.org/abs/1803.02342"
+   },
+   "task": "Answer each question in case.json from paper.pdf only. Every answer must give its evidence (verbatim quote and page). If the paper does not report something, say so. Write /app/output/result.json following output_contract in case.json.",
+   "scope": null,
+   "questions": [
+    {
+     "id": "Q1",
+     "question": "What critical temperature Tc is reported for magic-angle twisted bilayer graphene near the first magic angle?"
+    },
+    {
+     "id": "Q2",
+     "question": "At what twist angle is the first magic angle located?"
+    },
+    {
+     "id": "Q3",
+     "question": "What critical current does the I-V curve of device M2 show at 70 mK?"
+    },
+    {
+     "id": "Q4",
+     "question": "What Berezinskii-Kosterlitz-Thouless transition temperature TBKT is extracted for device M2 from the power-law fit?"
+    },
+    {
+     "id": "Q5",
+     "question": "What is the maximum perpendicular critical magnetic field exhibited by both devices?"
+    },
+    {
+     "id": "Q6",
+     "question": "What spin-orbit coupling strength was measured in magic-angle twisted bilayer graphene?"
+    }
+   ],
+   "output_contract_style": "field_list",
+   "checked_aspects": "answer value and unit, not-reported handling, quote and page verification"
+  },
+  {
+   "case_id": "G2-03-verify-quantum",
+   "type": "verify",
+   "language": "en",
+   "why_distinct": "only the 67-page Supplementary information is supplied, not the main text; verdicts must be grounded in the supplement's own sections (device, XEB statistics, null-hypothesis section) and not in remembered headlines from the main paper; year recorded as 2019 (arXiv v2, 28 Dec 2019) although the supplement's date line reads January 1, 2020",
+   "paper": {
+    "title": "Supplementary information for “Quantum supremacy using a programmable superconducting processor” [1]",
+    "first_author": "Google AI Quantum",
+    "year": 2019,
+    "identifier": "https://arxiv.org/abs/1910.11333"
+   },
+   "task": "Check each assertion in case.json against paper.pdf. For each give a verdict with the minimal verbatim evidence and its page. Do not use outside knowledge. Write /app/output/result.json following output_contract in case.json.",
+   "scope": null,
+   "assertions_to_check": [
+    {
+     "id": "A1",
+     "text": "The supplement reports the final benchmark fidelity from ten 53-qubit 20-cycle circuits as (2.24 ± 0.10(syst.) ± 0.18(stat.)) × 10−3."
+    },
+    {
+     "id": "A2",
+     "text": "The null hypothesis that the quantum computer's fidelity is F ≤ 10−3 is rejected with a significance of 6σ."
+    },
+    {
+     "id": "A3",
+     "text": "According to the supplement, a classical computer with the equivalent of one million cores needs 500 years to perform the noisy sampling task at fidelity F = 10−3."
+    },
+    {
+     "id": "A4",
+     "text": "The supplement states that the two-qubit gate error target for quantum error correction is 0.5%."
+    },
+    {
+     "id": "A5",
+     "text": "The supplement reports a demonstration of quantum error correction with logical qubits on the Sycamore processor."
+    },
+    {
+     "id": "A6",
+     "text": "The Sycamore processor contains 142 transmon qubits, of which 54 have individual microwave and frequency controls and are individually read out while the remaining 88 operate as adjustable couplers."
+    }
+   ],
+   "output_contract_style": "field_descriptions",
+   "checked_aspects": "verdict label, quote of the deciding passage, page"
+  },
+  {
+   "case_id": "G2-04-split-eht",
+   "type": "split",
+   "language": "en",
+   "why_distinct": "AAS two-column letter by the Event Horizon Telescope Collaboration (author list given only at the end matter); the measured quantities carry unit strings (μas, Mpc, solar masses) and a 4:3 axial ratio that a careless answer rounds or drops",
+   "paper": {
+    "title": "First M87 Event Horizon Telescope Results. I. The Shadow of the Supermassive Black Hole",
+    "first_author": "Akiyama",
+    "year": 2019,
+    "identifier": "https://doi.org/10.3847/2041-8213/ab0ec7"
+   },
+   "task": "Read paper.pdf. Decompose the key conclusions in the Abstract (page 1), the distance and mass priors in Section 2 (page 2), the array resolution and baselines in Section 3 (page 3), and the measured image parameters in Section 7 (pages 7-8) into atomic, independently verifiable assertions. Bind each assertion to the minimal supporting evidence span with page and section. Record source metadata. Write /app/output/result.json following output_contract in case.json.",
+   "scope": "the Abstract (page 1), the distance and mass priors in Section 2 (page 2), the array resolution and baselines in Section 3 (page 3), and the measured image parameters in Section 7 (pages 7-8)",
+   "output_contract_style": "field_descriptions",
+   "checked_aspects": "coverage of the key findings in scope, attribution of each value to its group, quote and page verification, metadata, forbidden overclaims"
+  },
+  {
+   "case_id": "G2-05-qa-barred",
+   "type": "qa",
+   "language": "en",
+   "why_distinct": "material is labelled math_pure but is an astrophysics chemodynamical simulation paper heavy with labelled equations; answers sit in the simulation parameter tables and results prose, not the abstract; year recorded as 2013 (arXiv posting) although the PDF footer reads 'Printed 31 May 2021'",
+   "paper": {
+    "title": "The Connection between Star Formation and Metallicity Evolution in Barred Spiral Galaxies",
+    "first_author": "Martel",
+    "year": 2013,
+    "identifier": "https://arxiv.org/abs/1302.6211"
+   },
+   "task": "Answer each question in case.json from paper.pdf only. Every answer must give its evidence (verbatim quote and page). If the paper does not report something, say so. Write /app/output/result.json following output_contract in case.json.",
+   "scope": null,
+   "questions": [
+    {
+     "id": "Q1",
+     "question": "How many simulations were performed in total?"
+    },
+    {
+     "id": "Q2",
+     "question": "What particle counts define the fiducial Run F (medium resolution)?"
+    },
+    {
+     "id": "Q3",
+     "question": "What dimensionless star-formation efficiency C∗ is adopted?"
+    },
+    {
+     "id": "Q4",
+     "question": "What are the lengths of the stellar and gaseous bar components at t = 2.00 Gyr?"
+    },
+    {
+     "id": "Q5",
+     "question": "At what time do all simulations end?"
+    },
+    {
+     "id": "Q6",
+     "question": "What magnetic field strength was used in the simulations?"
+    }
+   ],
+   "output_contract_style": "field_list",
+   "checked_aspects": "answer value and unit, not-reported handling, quote and page verification"
+  },
+  {
+   "case_id": "G2-06-verify-mia",
+   "type": "verify",
+   "language": "en",
+   "why_distinct": "material is labelled math_stat_pvalue but is a security/ML membership-inference paper; precision/recall percentages are quoted per dataset and per p-value cutoff, so a verdict must bind the right dataset to the right number and threshold",
+   "paper": {
+    "title": "Understanding Membership Inferences on Well-Generalized Learning Models",
+    "first_author": "Long",
+    "year": 2018,
+    "identifier": "https://arxiv.org/abs/1802.04889"
+   },
+   "task": "Check each assertion in case.json against paper.pdf. For each give a verdict with the minimal verbatim evidence and its page. Do not use outside knowledge. Write /app/output/result.json following output_contract in case.json.",
+   "scope": null,
+   "assertions_to_check": [
+    {
+     "id": "A1",
+     "text": "The paper shows that overfitting is a sufficient but not a necessary condition for a membership inference attack to succeed."
+    },
+    {
+     "id": "A2",
+     "text": "On MNIST, GMIA achieves a precision of 93.36% in 73.88% of the models at a cutoff p-value of 0.01."
+    },
+    {
+     "id": "A3",
+     "text": "On the Cancer dataset, the direct attack reaches a precision of 73.91% at a cutoff p-value of 0.01."
+    },
+    {
+     "id": "A4",
+     "text": "The paper reports that L2 regularization fully defeats the attack, leaving no membership leakage."
+    },
+    {
+     "id": "A5",
+     "text": "The paper evaluates the attack on the ImageNet dataset."
+    },
+    {
+     "id": "A6",
+     "text": "The indirect attack on the Adult dataset infers the presence of a record with a precision of 100% in 16% of the models when a direct attack failed."
+    }
+   ],
+   "output_contract_style": "field_descriptions",
+   "checked_aspects": "verdict label, quote of the deciding passage, page"
+  },
+  {
+   "case_id": "G2-07-split-google",
+   "type": "split",
+   "language": "en",
+   "why_distinct": "material is labelled econ_arxiv but is the industry report 'Software Engineering at Google'; practice claims (review, testing, 20% time, OKRs) with no experimental results; the PDF is the 19 Feb 2019 revision of the original 6 Feb 2017 report, so year is recorded as 2017",
+   "paper": {
+    "title": "Software Engineering at Google",
+    "first_author": "Henderson",
+    "year": 2017,
+    "identifier": null
+   },
+   "task": "Read paper.pdf. Decompose the key conclusions in Section 2 (Software development), subsections 2.1 The Source Repository, 2.2 The Build System, 2.3 Code Review, 2.4 Testing into atomic, independently verifiable assertions. Bind each assertion to the minimal supporting evidence span with page and section. Record source metadata. Write /app/output/result.json following output_contract in case.json.",
+   "scope": "Section 2 (Software development), subsections 2.1 The Source Repository, 2.2 The Build System, 2.3 Code Review, 2.4 Testing",
+   "output_contract_style": "field_list",
+   "checked_aspects": "coverage of the key findings in scope, attribution of each value to its group, quote and page verification, metadata, forbidden overclaims"
+  },
+  {
+   "case_id": "G2-08-qa-carbon",
+   "type": "qa",
+   "language": "en",
+   "why_distinct": "90-page data paper with a ~100-name author list (106 names on page 1); the answers are budget-partition numbers with ±1σ uncertainties that must be copied with their GtC yr−1 units, and the years 2021 (reported) and 2022 (preliminary) must not be swapped",
+   "paper": {
+    "title": "Global Carbon Budget 2022",
+    "first_author": "Friedlingstein",
+    "year": 2022,
+    "identifier": "https://doi.org/10.5194/essd-14-4811-2022"
+   },
+   "task": "Answer each question in case.json from paper.pdf only. Every answer must give its evidence (verbatim quote and page). If the paper does not report something, say so. Write /app/output/result.json following output_contract in case.json.",
+   "scope": null,
+   "questions": [
+    {
+     "id": "Q1",
+     "question": "What was the total anthropogenic CO2 emission for 2021 including the cement carbonation sink?"
+    },
+    {
+     "id": "Q2",
+     "question": "What was the atmospheric CO2 growth rate GATM for 2021 in GtC yr−1?"
+    },
+    {
+     "id": "Q3",
+     "question": "What was the ocean CO2 sink averaged over the decade 2012–2021?"
+    },
+    {
+     "id": "Q4",
+     "question": "What global atmospheric CO2 concentration was averaged over 2021?"
+    },
+    {
+     "id": "Q5",
+     "question": "What is the remaining carbon budget for a 50% likelihood to limit warming to 1.5 °C from the beginning of 2023?"
+    },
+    {
+     "id": "Q6",
+     "question": "What was the global mean surface temperature anomaly for 2022 reported in this budget?"
+    }
+   ],
+   "output_contract_style": "field_list",
+   "checked_aspects": "answer value and unit, not-reported handling, quote and page verification"
+  },
+  {
+   "case_id": "G2-09-split-camels",
+   "type": "split",
+   "language": "en",
+   "why_distinct": "Copernicus two-column dataset paper whose extent and provenance claims are split between the abstract (516 catchments, 17.8-55.0°S, 0-6993 m) and the data sections (809 gauges screened, 516 selected, DGA network counts)",
+   "paper": {
+    "title": "The CAMELS-CL dataset: catchment attributes and meteorology for large sample studies – Chile dataset",
+    "first_author": "Alvarez-Garreton",
+    "year": 2018,
+    "identifier": "https://doi.org/10.5194/hess-22-5817-2018"
+   },
+   "task": "Read paper.pdf. Decompose the key conclusions in the Abstract, Section 2 (Study area) and Section 3.1 (Input data), including the streamflow gauge selection paragraph into atomic, independently verifiable assertions. Bind each assertion to the minimal supporting evidence span with page and section. Record source metadata. Write /app/output/result.json following output_contract in case.json.",
+   "scope": "the Abstract, Section 2 (Study area) and Section 3.1 (Input data), including the streamflow gauge selection paragraph",
+   "output_contract_style": "json_schema",
+   "checked_aspects": "coverage of the key findings in scope, attribution of each value to its group, quote and page verification, metadata, forbidden overclaims"
+  },
+  {
+   "case_id": "G2-10-verify-forest",
+   "type": "verify",
+   "language": "en",
+   "why_distinct": "PLOS Climate economics of forest carbon; the claims are conditional ('best applies to', 'correlated with', 'would motivate') and the paper explicitly reports a weak dependence of the capital return rate on rotation age, so over-strong readings must be contradicted",
+   "paper": {
+    "title": "Two sets of initial conditions on boreal forest carbon storage economics",
+    "first_author": "Karenlampi",
+    "year": 2022,
+    "identifier": "https://doi.org/10.1371/journal.pclm.0000008"
+   },
+   "task": "Check each assertion in case.json against paper.pdf. For each give a verdict with the minimal verbatim evidence and its page. Do not use outside knowledge. Write /app/output/result.json following output_contract in case.json.",
+   "scope": null,
+   "assertions_to_check": [
+    {
+     "id": "A1",
+     "text": "The two sets of initial conditions yield similar results."
+    },
+    {
+     "id": "A2",
+     "text": "Reducing the number of thinnings to one increases timber stock but induces a capital return rate deficiency."
+    },
+    {
+     "id": "A3",
+     "text": "Omission of thinnings best applies to pine-dominated stands with stem count above 2000/ha."
+    },
+    {
+     "id": "A4",
+     "text": "The capital return rate is a strong function of rotation age, so the optimal rotation age is sharply defined."
+    },
+    {
+     "id": "A5",
+     "text": "The paper reports eddy-covariance measurements of forest carbon fluxes at the seven sample plots."
+    },
+    {
+     "id": "A6",
+     "text": "The albedo effect increases the benefits of restricted thinnings and increased clearcuttings instead of contradicting carbon storage."
+    }
+   ],
+   "output_contract_style": "field_descriptions",
+   "checked_aspects": "verdict label, quote of the deciding passage, page"
+  },
+  {
+   "case_id": "G3-01-split-kirsch",
+   "type": "split",
+   "language": "en",
+   "why_distinct": "PLoS Medicine meta-analysis of FDA antidepressant trials: the core claims are effect sizes (HRSD point differences, standardized mean differences) that are conditional on baseline severity subgroups, so a good answer must keep the severity qualifier attached to every number",
+   "paper": {
+    "title": "Initial Severity and Antidepressant Benefits: A Meta-Analysis of Data Submitted to the Food and Drug Administration",
+    "first_author": "Kirsch",
+    "year": 2008,
+    "identifier": "https://doi.org/10.1371/journal.pmed.0050045"
+   },
+   "task": "Read paper.pdf. Decompose the key conclusions in the Abstract (p. 1), the Results subsection 'Mean Change' and 'Drug and Initial Severity Trends in Change' (p. 4), and the Discussion (pp. 6-7) into atomic, independently verifiable assertions. Bind each assertion to the minimal supporting evidence span with page and section. Record source metadata. Write /app/output/result.json following output_contract in case.json.",
+   "scope": "the Abstract (p. 1), the Results subsection 'Mean Change' and 'Drug and Initial Severity Trends in Change' (p. 4), and the Discussion (pp. 6-7)",
+   "output_contract_style": "json_schema",
+   "checked_aspects": "coverage of the key findings in scope, attribution of each value to its group, quote and page verification, metadata, forbidden overclaims"
+  },
+  {
+   "case_id": "G3-02-qa-phacking",
+   "type": "qa",
+   "language": "en",
+   "why_distinct": "text-mining meta-science paper: the headline p-curve proportions are all close to 0.5 and differ only by bin definition (0.025-0.05 vs 0.045-0.05) and by source (Results vs Abstracts vs meta-analyses), so answering requires reading which bin and which dataset each number belongs to",
+   "paper": {
+    "title": "The Extent and Consequences of P-Hacking in Science",
+    "first_author": "Head",
+    "year": 2015,
+    "identifier": "https://doi.org/10.1371/journal.pbio.1002106"
+   },
+   "task": "Answer each question in case.json from paper.pdf only. Every answer must give its evidence (verbatim quote and page). If the paper does not report something, say so. Write /app/output/result.json following output_contract in case.json.",
+   "scope": null,
+   "questions": [
+    {
+     "id": "Q1",
+     "question": "In the text-mining of Results sections, what proportion of p-values fell in the upper bin (0.045 < p < 0.05) across all disciplines?"
+    },
+    {
+     "id": "Q2",
+     "question": "What proportion was estimated for p-values text-mined from Abstracts?"
+    },
+    {
+     "id": "Q3",
+     "question": "In Table 1, how many p-values between 0.045 and 0.05 were found for Medical and health sciences in Results sections?"
+    },
+    {
+     "id": "Q4",
+     "question": "When misreported p-values were included, what proportion of p-values in the upper bin did the meta-analysis of the 12 p-curves show?"
+    },
+    {
+     "id": "Q5",
+     "question": "What bin width did the authors use for the sign test of p-values just below 0.05?"
+    },
+    {
+     "id": "Q6",
+     "question": "What proportion of p-values in the upper bin did the authors report for the discipline of physics?"
+    }
+   ],
+   "output_contract_style": "field_list",
+   "checked_aspects": "answer value and unit, not-reported handling, quote and page verification"
+  },
+  {
+   "case_id": "G3-03-verify-prisma",
+   "type": "verify",
+   "language": "en",
+   "why_distinct": "reporting guideline made of normative recommendations plus a 27-item checklist table: most sentences say what authors should report, not what was measured, so verification must not treat recommendations as findings",
+   "paper": {
+    "title": "Preferred Reporting Items for Systematic Reviews and Meta-Analyses: The PRISMA Statement",
+    "first_author": "Moher",
+    "year": 2009,
+    "identifier": "https://doi.org/10.1371/journal.pmed.1000097"
+   },
+   "task": "Check each assertion in case.json against paper.pdf. For each give a verdict with the minimal verbatim evidence and its page. Do not use outside knowledge. Write /app/output/result.json following output_contract in case.json.",
+   "scope": null,
+   "assertions_to_check": [
+    {
+     "id": "A1",
+     "text": "The PRISMA Statement consists of a 27-item checklist and a four-phase flow diagram."
+    },
+    {
+     "id": "A2",
+     "text": "PRISMA was developed at a three-day meeting held in Ottawa, Canada, in June 2005 with 29 participants."
+    },
+    {
+     "id": "A3",
+     "text": "The PRISMA checklist is not a quality assessment instrument to gauge the quality of a systematic review."
+    },
+    {
+     "id": "A4",
+     "text": "The PRISMA Statement was first published in 1996 as a revision of the QUOROM checklist."
+    },
+    {
+     "id": "A5",
+     "text": "PRISMA is intended exclusively for meta-analyses of randomized controlled trials."
+    },
+    {
+     "id": "A6",
+     "text": "The PRISMA Statement reports a randomized trial showing that use of the checklist improves the quality of published systematic reviews."
+    }
+   ],
+   "output_contract_style": "field_descriptions",
+   "checked_aspects": "verdict label, quote of the deciding passage, page"
+  },
+  {
+   "case_id": "G3-04-split-tensimple",
+   "type": "split",
+   "language": "en",
+   "why_distinct": "four-page editorial whose whole content is ten numbered recommendations with no measured results: the split must preserve the recommendation modality ('should', 'when possible', 'as a minimum') rather than turning rules into findings, and every rule is a separate claim",
+   "paper": {
+    "title": "Ten Simple Rules for Reproducible Computational Research",
+    "first_author": "Sandve",
+    "year": 2013,
+    "identifier": "https://doi.org/10.1371/journal.pcbi.1003285"
+   },
+   "task": "Read paper.pdf. Decompose the key conclusions in the ten numbered rules, Rule 1 through Rule 10 (pp. 2-3) into atomic, independently verifiable assertions. Bind each assertion to the minimal supporting evidence span with page and section. Record source metadata. Write /app/output/result.json following output_contract in case.json.",
+   "scope": "the ten numbered rules, Rule 1 through Rule 10 (pp. 2-3)",
+   "output_contract_style": "field_descriptions",
+   "checked_aspects": "coverage of the key findings in scope, attribution of each value to its group, quote and page verification, metadata, forbidden overclaims"
+  },
+  {
+   "case_id": "G3-05-qa-bayesrep",
+   "type": "qa",
+   "language": "en",
+   "why_distinct": "Bayesian reanalysis reporting a largely negative result: the headline figures are counts of studies in evidence categories (strong support for H0/HA, weak, ambiguous) that must not be confused with each other, and the 75% similarity figure and the 64% neither-strong figure refer to different contrasts",
+   "paper": {
+    "title": "A Bayesian Perspective on the Reproducibility Project: Psychology",
+    "first_author": "Etz",
+    "year": 2016,
+    "identifier": "https://doi.org/10.1371/journal.pone.0149794"
+   },
+   "task": "Answer each question in case.json from paper.pdf only. Every answer must give its evidence (verbatim quote and page). If the paper does not report something, say so. Write /app/output/result.json following output_contract in case.json.",
+   "scope": null,
+   "questions": [
+    {
+     "id": "Q1",
+     "question": "How many original papers and replication attempts were included in the Bayesian reanalysis?"
+    },
+    {
+     "id": "Q2",
+     "question": "What percentage of studies gave qualitatively similar results in terms of the amount of evidence provided?"
+    },
+    {
+     "id": "Q3",
+     "question": "What correlation between original and replication effect sizes did the Reproducibility Project report?"
+    },
+    {
+     "id": "Q4",
+     "question": "After correction for publication bias, how many original publications afforded strong support for the alternative hypothesis?"
+    },
+    {
+     "id": "Q5",
+     "question": "How many replication studies strongly supported the alternative hypothesis?"
+    },
+    {
+     "id": "Q6",
+     "question": "What was the median sample size of the original studies included in the reanalysis?"
+    }
+   ],
+   "output_contract_style": "field_list",
+   "checked_aspects": "answer value and unit, not-reported handling, quote and page verification"
+  },
+  {
+   "case_id": "G3-06-verify-plosgen",
+   "type": "verify",
+   "language": "en",
+   "why_distinct": "PLOS Genetics paper with many figures and tables: key numbers live in figure captions and table footnotes, and the causal claim about the outbreak runs opposite to the intuitive 'new race' explanation, so verification must use the paper's own sentence",
+   "paper": {
+    "title": "Genomics-enabled analysis of the emergent disease cotton bacterial blight",
+    "first_author": "Phillips",
+    "year": 2017,
+    "identifier": "https://doi.org/10.1371/journal.pgen.1007003"
+   },
+   "task": "Check each assertion in case.json against paper.pdf. For each give a verdict with the minimal verbatim evidence and its page. Do not use outside knowledge. Write /app/output/result.json following output_contract in case.json.",
+   "scope": null,
+   "assertions_to_check": [
+    {
+     "id": "A1",
+     "text": "Illumina draft genomes were generated for thirteen Xcm isolates and analyzed along with 4 previously published Xcm genomes."
+    },
+    {
+     "id": "A2",
+     "text": "Only 25% of the total cotton acreage was planted with resistant cultivars in 2016."
+    },
+    {
+     "id": "A3",
+     "text": "The recent CBB outbreak in the United States was caused by the introduction of a new Xcm race."
+    },
+    {
+     "id": "A4",
+     "text": "The two Xcm strains MS14003 and AR81009 induced the same SWEET sugar transporters in cotton."
+    },
+    {
+     "id": "A5",
+     "text": "The AR81009 genome encodes twelve TAL effectors."
+    },
+    {
+     "id": "A6",
+     "text": "The study reports field trials of genome-edited cotton lines with improved CBB resistance."
+    }
+   ],
+   "output_contract_style": "field_descriptions",
+   "checked_aspects": "verdict label, quote of the deciding passage, page"
+  },
+  {
+   "case_id": "G3-07-split-lakens",
+   "type": "split",
+   "language": "en",
+   "why_distinct": "Frontiers tutorial whose content is definitions and numbered formulas: one mean difference (7.7 vs 8.7) yields two different partial eta squared values depending on design (0.26 between vs 0.71 within), so a correct split must keep the design qualifier and the formula numbering",
+   "paper": {
+    "title": "Calculating and reporting effect sizes to facilitate cumulative science: a practical primer for t-tests and ANOVAs",
+    "first_author": "Lakens",
+    "year": 2013,
+    "identifier": "https://doi.org/10.3389/fpsyg.2013.00863"
+   },
+   "task": "Read paper.pdf. Decompose the key conclusions in the sections 'Statistical significance and generalizability of effect size estimates' (p. 2), 'Interpreting Cohen's d' (pp. 3-4), and 'Eta-squared in between and within-subjects comparisons' (p. 5) into atomic, independently verifiable assertions. Bind each assertion to the minimal supporting evidence span with page and section. Record source metadata. Write /app/output/result.json following output_contract in case.json.",
+   "scope": "the sections 'Statistical significance and generalizability of effect size estimates' (p. 2), 'Interpreting Cohen's d' (pp. 3-4), and 'Eta-squared in between and within-subjects comparisons' (p. 5)",
+   "output_contract_style": "field_list",
+   "checked_aspects": "coverage of the key findings in scope, attribution of each value to its group, quote and page verification, metadata, forbidden overclaims"
+  },
+  {
+   "case_id": "G3-08-qa-sdfcohort",
+   "type": "qa",
+   "language": "en",
+   "why_distinct": "material named soc_plos_econ but actually a clinical retrospective cohort study of mild traumatic brain injury: answers are odds ratios with 95% CIs in Table 2, and the abstract's univariate percentages must not be confused with the multivariate odds ratios",
+   "paper": {
+    "title": "High-degree centrum semiovale-perivascular spaces are associated with development of subdural fluid in mild traumatic brain injury",
+    "first_author": "Koo",
+    "year": 2019,
+    "identifier": "https://doi.org/10.1371/journal.pone.0221788"
+   },
+   "task": "Answer each question in case.json from paper.pdf only. Every answer must give its evidence (verbatim quote and page). If the paper does not report something, say so. Write /app/output/result.json following output_contract in case.json.",
+   "scope": null,
+   "questions": [
+    {
+     "id": "Q1",
+     "question": "How many patients were in the study cohort?"
+    },
+    {
+     "id": "Q2",
+     "question": "What percentage of patients had high-degree centrum semiovale perivascular spaces?"
+    },
+    {
+     "id": "Q3",
+     "question": "In the multivariate analysis, what odds ratio and 95% confidence interval did high-degree CSO-PVS have for development of de novo subdural fluid?"
+    },
+    {
+     "id": "Q4",
+     "question": "How many patients developed de novo subdural fluid, and what proportion was that?"
+    },
+    {
+     "id": "Q5",
+     "question": "What was the mean period from trauma to development of de novo subdural fluid?"
+    },
+    {
+     "id": "Q6",
+     "question": "What was the mean body mass index of the study cohort?"
+    }
+   ],
+   "output_contract_style": "field_list",
+   "checked_aspects": "answer value and unit, not-reported handling, quote and page verification"
+  },
+  {
+   "case_id": "G3-09-split-spinadder",
+   "type": "split",
+   "language": "en",
+   "why_distinct": "material named bio_alphafold_preprint but the PDF is a condensed-matter arXiv preprint proposing a spin half-adder in a nano-junction: the case tests answering from the actual PDF rather than the filename, with spin-state truth-table values and device parameters",
+   "paper": {
+    "title": "Spin half-adder",
+    "first_author": "Patra",
+    "year": 2021,
+    "identifier": "https://arxiv.org/abs/2102.00353"
+   },
+   "task": "Read paper.pdf. Decompose the key conclusions in the Abstract (p. 1) and Section III 'Numerical results and discussion' including Table I (pp. 2-5) into atomic, independently verifiable assertions. Bind each assertion to the minimal supporting evidence span with page and section. Record source metadata. Write /app/output/result.json following output_contract in case.json.",
+   "scope": "the Abstract (p. 1) and Section III 'Numerical results and discussion' including Table I (pp. 2-5)",
+   "output_contract_style": "json_schema",
+   "checked_aspects": "coverage of the key findings in scope, attribution of each value to its group, quote and page verification, metadata, forbidden overclaims"
+  },
+  {
+   "case_id": "G3-10-qa-scanprisma",
+   "type": "qa",
+   "language": "en",
+   "why_distinct": "scanned image-only PDF (4 pages of PRISMA): the text layer is empty, so the case tests the OCR path, and every answer must be recovered from the page image and matched to the same text as the native med_prisma PDF",
+   "paper": {
+    "title": "Preferred Reporting Items for Systematic Reviews and Meta-Analyses: The PRISMA Statement",
+    "first_author": "Moher",
+    "year": 2009,
+    "identifier": "https://doi.org/10.1371/journal.pmed.1000097"
+   },
+   "task": "Answer each question in case.json from paper.pdf only. Every answer must give its evidence (verbatim quote and page). If the paper does not report something, say so. Write /app/output/result.json following output_contract in case.json.",
+   "scope": null,
+   "questions": [
+    {
+     "id": "Q1",
+     "question": "How many participants attended the Ottawa meeting that developed PRISMA?"
+    },
+    {
+     "id": "Q2",
+     "question": "How many items are in the PRISMA checklist?"
+    },
+    {
+     "id": "Q3",
+     "question": "How many times was the checklist revised after the meeting?"
+    },
+    {
+     "id": "Q4",
+     "question": "In the 1987 Sacks evaluation of 83 meta-analyses, what was the mean number of adequately reported characteristics?"
+    },
+    {
+     "id": "Q5",
+     "question": "In what year was the QUOROM Statement developed?"
+    },
+    {
+     "id": "Q6",
+     "question": "What kappa statistic did the authors report for inter-rater agreement on the checklist items?"
+    }
+   ],
+   "output_contract_style": "field_list",
+   "checked_aspects": "answer value and unit, not-reported handling, quote and page verification"
+  },
+  {
+   "case_id": "G4-01-split-mdpi-chem",
+   "type": "split",
+   "language": "en",
+   "why_distinct": "MDPI chemistry article: every aggregation claim carries experimental qualifiers (pH, temperature, peptide concentration), and lag-phase values differ per alpha-synuclein variant",
+   "paper": {
+    "title": "Amyloid-Beta Peptides Trigger Aggregation of Alpha-Synuclein In Vitro",
+    "first_author": "Köppen",
+    "year": 2020,
+    "identifier": "https://doi.org/10.3390/molecules25030580"
+   },
+   "task": "Read paper.pdf. Decompose the key conclusions in the Abstract, Results (Sections 2.1-2.4) and Materials and Methods (Sections 4.1-4.10) into atomic, independently verifiable assertions. Bind each assertion to the minimal supporting evidence span with page and section. Record source metadata. Write /app/output/result.json following output_contract in case.json.",
+   "scope": "the Abstract, Results (Sections 2.1-2.4) and Materials and Methods (Sections 4.1-4.10)",
+   "output_contract_style": "json_schema",
+   "checked_aspects": "coverage of the key findings in scope, attribution of each value to its group, quote and page verification, metadata, forbidden overclaims"
+  },
+  {
+   "case_id": "G4-02-qa-bjnano-electrical",
+   "type": "qa",
+   "language": "en",
+   "why_distinct": "Beilstein nanotech paper: measured dielectric and impedance values sit in Table 1 and Table 2 with units (eV, kΩ, MΩ, nF) that must be read per temperature range",
+   "paper": {
+    "title": "Electrical properties of a liquid crystal dispersed in an electrospun cellulose acetate network",
+    "first_author": "Manaila Maximean",
+    "year": 2018,
+    "identifier": "https://doi.org/10.3762/bjnano.9.18"
+   },
+   "task": "Answer each question in case.json from paper.pdf only. Every answer must give its evidence (verbatim quote and page). If the paper does not report something, say so. Write /app/output/result.json following output_contract in case.json.",
+   "scope": null,
+   "questions": [
+    {
+     "id": "Q1",
+     "question": "What activation energy does Table 1 give for CA/E7 from the Vogel-Fulcher-Tammann fit in the 295-328 K range?"
+    },
+    {
+     "id": "Q2",
+     "question": "What relaxation time does Table 1 report for CA/E7 at 333-346 K?"
+    },
+    {
+     "id": "Q3",
+     "question": "For the plain CA cell at 313 K, what series resistance RS and parallel resistance Rp does Table 2 give?"
+    },
+    {
+     "id": "Q4",
+     "question": "At what temperature does the nematic liquid crystal E7 show its nematic-to-isotropic transition?"
+    },
+    {
+     "id": "Q5",
+     "question": "At what applied field values does the CA/E7 device switch between OFF and ON states?"
+    },
+    {
+     "id": "Q6",
+     "question": "What is the glass transition temperature of the cellulose acetate used for the fibers?"
+    }
+   ],
+   "output_contract_style": "field_list",
+   "checked_aspects": "answer value and unit, not-reported handling, quote and page verification"
+  },
+  {
+   "case_id": "G4-03-verify-bjoc-synthesis",
+   "type": "verify",
+   "language": "en",
+   "why_distinct": "organic synthesis review: claims are reaction outcomes with conditions (acid vs neutral, FVP temperature), and one condition is reversed by a single sentence",
+   "paper": {
+    "title": "From dipivaloylketene to tetraoxaadamantanes",
+    "first_author": "Kollenz",
+    "year": 2018,
+    "identifier": "https://doi.org/10.3762/bjoc.14.1"
+   },
+   "task": "Check each assertion in case.json against paper.pdf. For each give a verdict with the minimal verbatim evidence and its page. Do not use outside knowledge. Write /app/output/result.json following output_contract in case.json.",
+   "scope": null,
+   "assertions_to_check": [
+    {
+     "id": "A1",
+     "text": "Flash vacuum pyrolysis of furan-2,3-dione 6 at 350-500 degrees C generates dipivaloylketene (2) in over 90% yield."
+    },
+    {
+     "id": "A2",
+     "text": "The tetraoxaadamantane-forming reaction is usually carried out at room temperature in dichloromethane in the presence of concentrated HCl and glacial acetic acid, and the yields are mostly in the range 65-95%."
+    },
+    {
+     "id": "A3",
+     "text": "The addition of water and alcohols to dimer 3 proceeds without acid catalysis."
+    },
+    {
+     "id": "A4",
+     "text": "The 38-membered ring compound 32 formed its tetraoxaadamantane under the usual room-temperature conditions."
+    },
+    {
+     "id": "A5",
+     "text": "The paper reports the melting points of the isolated tetraoxaadamantanes."
+    },
+    {
+     "id": "A6",
+     "text": "Compound 36 and the calix[6]arene derivative 37 did not form tetraoxaadamantanes."
+    }
+   ],
+   "output_contract_style": "field_descriptions",
+   "checked_aspects": "verdict label, quote of the deciding passage, page"
+  },
+  {
+   "case_id": "G4-04-split-mdpi-civil",
+   "type": "split",
+   "language": "en",
+   "why_distinct": "MDPI civil engineering: method steps paired with the case-study outcome, and the selected crane's accuracy is a table lookup that must be attributed to the right crane model",
+   "paper": {
+    "title": "Automated Selection and Localization of Mobile Cranes in Construction Planning",
+    "first_author": "Guo",
+    "year": 2022,
+    "identifier": "https://doi.org/10.3390/buildings12050580"
+   },
+   "task": "Read paper.pdf. Decompose the key conclusions in the Abstract, Section 4 (Method for Automated Selection and Localization of a Crane) and Section 5 (Case Study) into atomic, independently verifiable assertions. Bind each assertion to the minimal supporting evidence span with page and section. Record source metadata. Write /app/output/result.json following output_contract in case.json.",
+   "scope": "the Abstract, Section 4 (Method for Automated Selection and Localization of a Crane) and Section 5 (Case Study)",
+   "output_contract_style": "field_descriptions",
+   "checked_aspects": "coverage of the key findings in scope, attribution of each value to its group, quote and page verification, metadata, forbidden overclaims"
+  },
+  {
+   "case_id": "G4-05-split-zh-physchem",
+   "type": "split",
+   "language": "zh",
+   "why_distinct": "中文综述（物理化学进展）：接触角对比数值分散在正文引述中，方向随煤阶反转，须按文献归属分别摘录",
+   "paper": {
+    "title": "表面活性剂对煤润湿性影响的多尺度研究方法进展",
+    "first_author": "Lin",
+    "year": 2025,
+    "identifier": "https://doi.org/10.12677/japc.2025.142040"
+   },
+   "task": "阅读 paper.pdf，将摘要、引言和第2节研究进展（2.1–2.3）中的关键结论拆分为可独立判断真假的原子断言，每条断言给出最小支撑证据片段及页码和章节，并记录来源元数据。 Write /app/output/result.json following output_contract in case.json.",
+   "scope": "摘要、引言和第2节研究进展（2.1–2.3）",
+   "output_contract_style": "field_descriptions",
+   "checked_aspects": "coverage of the key findings in scope, attribution of each value to its group, quote and page verification, metadata, forbidden overclaims"
+  },
+  {
+   "case_id": "G4-06-qa-zh-psych-mediation",
+   "type": "qa",
+   "language": "zh",
+   "why_distinct": "中文实证心理学：中介效应总效应、直接效应与三条路径效应量并存，须区分单独中介与序列中介的系数",
+   "paper": {
+    "title": "依恋焦虑对大学生社交媒体成瘾的影响:人际关系困扰和抑郁的中介作用",
+    "first_author": "Ma",
+    "year": 2025,
+    "identifier": "https://doi.org/10.12677/ap.2025.158456"
+   },
+   "task": "仅依据 paper.pdf 回答 case.json 中的每个问题，每个答案给出原文证据与页码；论文未报告的内容请明确说明。 Write /app/output/result.json following output_contract in case.json.",
+   "scope": null,
+   "questions": [
+    {
+     "id": "Q1",
+     "question": "本研究共调查了多少名大学生？"
+    },
+    {
+     "id": "Q2",
+     "question": "本研究中依恋焦虑量表的Cronbach's α 系数是多少？"
+    },
+    {
+     "id": "Q3",
+     "question": "依恋焦虑对社交媒体成瘾的总效应、直接效应和间接效应分别是多少？"
+    },
+    {
+     "id": "Q4",
+     "question": "依恋焦虑→抑郁→社交媒体成瘾这条中介路径的效应量是多少？"
+    },
+    {
+     "id": "Q5",
+     "question": "依恋焦虑→人际关系困扰→抑郁→社交媒体成瘾序列中介路径的效应量及其95%置信区间是多少？"
+    },
+    {
+     "id": "Q6",
+     "question": "被试平均每天使用社交媒体多少小时？"
+    }
+   ],
+   "output_contract_style": "field_descriptions",
+   "checked_aspects": "answer value and unit, not-reported handling, quote and page verification"
+  },
+  {
+   "case_id": "G4-07-verify-zh-med-nfl",
+   "type": "verify",
+   "language": "zh",
+   "why_distinct": "中文医学短综述：断言涉及两组对照数值的方向，原文用“高38.5%”“增加5.8倍”给出与直觉相反的方向",
+   "paper": {
+    "title": "神经丝蛋白轻链在神经系统疾病中的研究现状",
+    "first_author": "Gao",
+    "year": 2024,
+    "identifier": "https://doi.org/10.12677/acm.2024.1451648"
+   },
+   "task": "依据 paper.pdf 逐条核验 case.json 中的断言，给出判定、最小原文证据与页码，不得使用外部知识。 Write /app/output/result.json following output_contract in case.json.",
+   "scope": null,
+   "assertions_to_check": [
+    {
+     "id": "A1",
+     "text": "神经丝蛋白轻链(NfL)是检测轴突损害的灵敏指标。"
+    },
+    {
+     "id": "A2",
+     "text": "AD患者血浆中的NfL平均水平为51.0 ng/L，非痴呆对照组平均值为34.7 ng/L。"
+    },
+    {
+     "id": "A3",
+     "text": "该文指出帕金森病患者脑脊液中NfL水平越低，其死亡危险性越高。"
+    },
+    {
+     "id": "A4",
+     "text": "多发性硬化患者血清NfL水平比对照组的中位水平低38.5%。"
+    },
+    {
+     "id": "A5",
+     "text": "该文纳入了NfL用于脑肿瘤治疗的随机对照试验。"
+    },
+    {
+     "id": "A6",
+     "text": "NfL由位于第8号染色体(8p21.2)上的NEFL基因所编码。"
+    }
+   ],
+   "output_contract_style": "field_descriptions",
+   "checked_aspects": "verdict label, quote of the deciding passage, page"
+  },
+  {
+   "case_id": "G4-08-split-zh-attn-meta",
+   "type": "split",
+   "language": "zh",
+   "why_distinct": "中文元分析：效应量、调节效应Q值与置信区间分布在结果正文和表1中，同一调节变量的Q与p须成对摘录",
+   "paper": {
+    "title": "攻击与注意的关系",
+    "first_author": "Wang",
+    "year": 2026,
+    "identifier": "https://doi.org/10.12677/ap.2026.163150"
+   },
+   "task": "阅读 paper.pdf，将摘要、第3节结果（3.1–3.3）与第4节结论中的关键结论拆分为可独立判断真假的原子断言，每条断言给出最小支撑证据片段及页码和章节，并记录来源元数据。 Write /app/output/result.json following output_contract in case.json.",
+   "scope": "摘要、第3节结果（3.1–3.3）与第4节结论",
+   "output_contract_style": "field_descriptions",
+   "checked_aspects": "coverage of the key findings in scope, attribution of each value to its group, quote and page verification, metadata, forbidden overclaims"
+  },
+  {
+   "case_id": "G4-09-verify-insects-tables",
+   "type": "verify",
+   "language": "en",
+   "why_distinct": "same ecology paper as the seed, now a verification task whose evidence lives only in Table 1, Table 3, Table 4 and the re-sampling paragraph, not in the abstract numbers the seed uses",
+   "paper": {
+    "title": "More than 75 percent decline over 27 years in total flying insect biomass in protected areas",
+    "first_author": "Hallmann",
+    "year": 2017,
+    "identifier": "https://doi.org/10.1371/journal.pone.0185809"
+   },
+   "task": "Check each assertion in case.json against paper.pdf. For each give a verdict with the minimal verbatim evidence and its page. Do not use outside knowledge. Write /app/output/result.json following output_contract in case.json.",
+   "scope": null,
+   "assertions_to_check": [
+    {
+     "id": "A1",
+     "text": "In Table 1, the year 1989 comprises 8 locations and 162 samples."
+    },
+    {
+     "id": "A2",
+     "text": "Table 1 shows that 348 samples were collected in 2014, when 19 of the 23 locations had been sampled previously."
+    },
+    {
+     "id": "A3",
+     "text": "Among the seven models compared in Table 3, the null model has the lowest DIC."
+    },
+    {
+     "id": "A4",
+     "text": "Table 4 reports a positive coefficient of 1.063 for arable land."
+    },
+    {
+     "id": "A5",
+     "text": "Table 4 reports a mean coefficient of 0.819 for grassland."
+    },
+    {
+     "id": "A6",
+     "text": "The paper reports the total number of insect species identified in the trap samples."
+    }
+   ],
+   "output_contract_style": "field_descriptions",
+   "checked_aspects": "verdict label, quote of the deciding passage, page"
+  },
+  {
+   "case_id": "G4-10-qa-ioannidis-ppv",
+   "type": "qa",
+   "language": "en",
+   "why_distinct": "same essay as the seed, now QA aimed at the PPV formula worked example (Box 1) and Table 4 values rather than the essay's headline claim",
+   "paper": {
+    "title": "Why Most Published Research Findings Are False",
+    "first_author": "Ioannidis",
+    "year": 2005,
+    "identifier": "https://doi.org/10.1371/journal.pmed.0020124"
+   },
+   "task": "Answer each question in case.json from paper.pdf only. Every answer must give its evidence (verbatim quote and page). If the paper does not report something, say so. Write /app/output/result.json following output_contract in case.json.",
+   "scope": null,
+   "questions": [
+    {
+     "id": "Q1",
+     "question": "In Table 4, what PPV is given for an adequately powered RCT with little bias and 1:1 pre-study odds?"
+    },
+    {
+     "id": "Q2",
+     "question": "In Table 4, what PPV is given for a meta-analysis of small inconclusive studies (power 0.80, R 1:3, u 0.40)?"
+    },
+    {
+     "id": "Q3",
+     "question": "In the Box 1 example with 100,000 gene polymorphisms tested and about ten truly associated, what is R?"
+    },
+    {
+     "id": "Q4",
+     "question": "In Box 1, in the presence of bias with u = 0.10, what is the post-study probability that a research finding is true?"
+    },
+    {
+     "id": "Q5",
+     "question": "In Box 1, when ten independent teams perform similar experiments and one finds a formally significant association, what is the probability that the finding is true?"
+    },
+    {
+     "id": "Q6",
+     "question": "What minimum PPV cutoff does the paper recommend before a claimed finding should be accepted?"
+    }
+   ],
+   "output_contract_style": "field_list",
+   "checked_aspects": "answer value and unit, not-reported handling, quote and page verification"
+  },
+  {
+   "case_id": "H-Q1-qa-nightsky-scan",
+   "type": "qa",
+   "language": "en",
+   "why_distinct": "Nine-page image-only PLOS ONE article. Questions distinguish adjacent rows under the same cloud-cover column and a future validation instrument from the instruments the study actually used.",
+   "paper": {
+    "title": "Cloud Coverage Acts as an Amplifier for Ecological Light Pollution in Urban Ecosystems",
+    "first_author": "Kyba",
+    "year": 2011,
+    "identifier": "https://doi.org/10.1371/journal.pone.0017307"
+   },
+   "task": "Answer each question in case.json from paper.pdf only. Every answer must give its evidence (verbatim quote and page). If the paper does not report something, say so. Write /app/output/result.json following output_contract in case.json.",
+   "scope": null,
+   "questions": [
+    {
+     "id": "Q1",
+     "question": "What wavelength range in nanometres did the photodiode respond to after the HOYA CM-500 filter was fitted?"
+    },
+    {
+     "id": "Q2",
+     "question": "What start and end times, in the authors' local 12-hour clock format, defined the half-hour window for the cloud analysis?"
+    },
+    {
+     "id": "Q3",
+     "question": "In Table 1, how many total observation nights are in the 8-okta column?"
+    },
+    {
+     "id": "Q4",
+     "question": "In Table 1, what is the effective number of moonless nights in the 8-okta column?"
+    },
+    {
+     "id": "Q5",
+     "question": "What factor does the Discussion give for Berlin night-sky luminance on overcast nights relative to clear moonless nights?"
+    },
+    {
+     "id": "Q6",
+     "question": "What model of continuous cloud-property LiDAR instrument did the authors deploy for this study?"
+    }
+   ],
+   "output_contract_style": "field_list",
+   "checked_aspects": "answer value and unit, not-reported handling, quote and page verification"
+  },
+  {
+   "case_id": "H-Q2-qa-highway-carbon",
+   "type": "qa",
+   "language": "zh",
+   "why_distinct": "Chinese transport-economics article with an English abstract that continues on the next physical page and a figure whose exact endpoint prices appear in the next page's Chinese prose.",
+   "paper": {
+    "title": "公路交通运输温室气体自愿减排项目可行性决策模型及流程",
+    "first_author": "朱",
+    "year": 2025,
+    "identifier": "https://doi.org/10.3969/j.issn.1002-0268.2025.09.020"
+   },
+   "task": "仅依据 paper.pdf 回答 case.json 中的每个问题，每个答案给出原文证据与页码；论文未报告的内容请明确说明。 Write /app/output/result.json following output_contract in case.json.",
+   "scope": null,
+   "questions": [
+    {
+     "id": "Q1",
+     "question": "英文摘要使用的缩写 CCER 的英文全称是什么？请保留原文的英文措辞。"
+    },
+    {
+     "id": "Q2",
+     "question": "图2比较的三档行业基准收益率 Rs 分别是多少？请以百分数列出。"
+    },
+    {
+     "id": "Q3",
+     "question": "按正文对图4的解读，R1 为 3% 时，项目的 CCER 交易基准价格是多少元每吨？"
+    },
+    {
+     "id": "Q4",
+     "question": "按正文对图4的解读，R1 为 7% 时，项目的 CCER 交易基准价格是多少元每吨？"
+    },
+    {
+     "id": "Q5",
+     "question": "在结论第（5）点，论文将核证减排量交易分为几个阶段？请用阿拉伯数字回答。"
+    },
+    {
+     "id": "Q6",
+     "question": "论文是否给出了用实际成交价对本文模型估计的基准价格做样本外检验时的误差值？如果报告了，请给出指标名称和数值。"
+    }
+   ],
+   "output_contract_style": "field_descriptions",
+   "checked_aspects": "answer value and unit, not-reported handling, quote and page verification"
+  },
+  {
+   "case_id": "H-S01-split-irradiance",
+   "type": "split",
+   "language": "en",
+   "why_distinct": "Cross-section extraction that follows the same retrievals through data filtering, uncorrected error, quality ranks and a corrected ensemble while retaining each observation reference and the physical PDF page",
+   "paper": {
+    "title": "Validating physical and semi-empirical satellite-based irradiance retrievals using high- and low-accuracy radiometric observations in a monsoon-influenced continental climate",
+    "first_author": "Chen",
+    "year": 2025,
+    "identifier": "https://doi.org/10.5194/amt-18-7315-2025"
+   },
+   "task": "Read paper.pdf. Decompose the key conclusions in Sections 2.2.2 (QIQ observations rejected before aggregation and final matched timestamps), 3.1 (Table 1, the physical product's uncorrected GHI MBE and the statistical product's uncorrected GHI RMSE against each reference), 3.2.2 (Table 6, each retrieval's mean quality rank against the low-accuracy reference), and 3.4 (Table 8, the absolute GHI RMSE of the arithmetic mean of the two bias-corrected products against each reference), using the article's labels xP, xS, yH and yL where applicable and physical PDF pages counted from 1 into atomic, independently verifiable assertions. Bind each assertion to the minimal supporting evidence span with page and section. Record source metadata. Write /app/output/result.json following output_contract in case.json.",
+   "scope": "Sections 2.2.2 (QIQ observations rejected before aggregation and final matched timestamps), 3.1 (Table 1, the physical product's uncorrected GHI MBE and the statistical product's uncorrected GHI RMSE against each reference), 3.2.2 (Table 6, each retrieval's mean quality rank against the low-accuracy reference), and 3.4 (Table 8, the absolute GHI RMSE of the arithmetic mean of the two bias-corrected products against each reference), using the article's labels xP, xS, yH and yL where applicable and physical PDF pages counted from 1",
+   "output_contract_style": "json_schema",
+   "checked_aspects": "coverage of the key findings in scope, attribution of each value to its group, quote and page verification, metadata, forbidden overclaims"
+  },
+  {
+   "case_id": "H-S02-split-eucalyptus",
+   "type": "split",
+   "language": "en",
+   "why_distinct": "Portuguese table claims that require separating per-system water volume from treatment-specific total irrigation and tanker refills, with decimal commas and thousands points preserved",
+   "paper": {
+    "title": "Redução do volume de irrigação de plantio de eucalipto e seus impactos operacionais",
+    "first_author": "Teixeira",
+    "year": 2025,
+    "identifier": "https://doi.org/10.5902/1980509884918"
+   },
+   "task": "Read paper.pdf. Decompose the key conclusions in Table 3 (total water volume for each planting system) and Table 5 (total irrigation volume and tanker refills per productive day for each treatment with a numeric entry), using each table's own headings and legend, Portuguese assertions with the original row labels and Brazilian number formatting, and physical PDF pages counted from 1 into atomic, independently verifiable assertions. Bind each assertion to the minimal supporting evidence span with page and section. Record source metadata. Write /app/output/result.json following output_contract in case.json.",
+   "scope": "Table 3 (total water volume for each planting system) and Table 5 (total irrigation volume and tanker refills per productive day for each treatment with a numeric entry), using each table's own headings and legend, Portuguese assertions with the original row labels and Brazilian number formatting, and physical PDF pages counted from 1",
+   "output_contract_style": "field_list",
+   "checked_aspects": "coverage of the key findings in scope, attribution of each value to its group, quote and page verification, metadata, forbidden overclaims"
+  },
+  {
+   "case_id": "H-V1-verify-walk-noise",
+   "type": "verify",
+   "language": "en",
+   "why_distinct": "Four-panel randomized walking-trial figure: the caption fixes the sign of three pre/post changes, while the procedure and analysis count test the distinction between recruitment, measurement, and analyzed sample.",
+   "paper": {
+    "title": "Road traffic noise affects annoyance during urban built and forest walks, but not repetitive negative thinking or connectedness with non-human nature: A randomized controlled trial",
+    "first_author": "Schaupp",
+    "year": 2026,
+    "identifier": "https://doi.org/10.1371/journal.pone.0342906"
+   },
+   "task": "Check each assertion in case.json against paper.pdf. For each give a verdict with the minimal verbatim evidence and its page. Do not use outside knowledge. Write /app/output/result.json following output_contract in case.json.",
+   "scope": null,
+   "assertions_to_check": [
+    {
+     "id": "A1",
+     "text": "Figure 2 defines the differences in panels B–D as the before-walk score minus the after-walk score."
+    },
+    {
+     "id": "A2",
+     "text": "In Figure 2, a positive nature relatedness difference indicates an increase in nature relatedness after the walk."
+    },
+    {
+     "id": "A3",
+     "text": "The Figure 2 caption gives a measurement range of 1–7 for love and care for nature."
+    },
+    {
+     "id": "A4",
+     "text": "The abstract reports analyzing data from 354 healthy adults."
+    },
+    {
+     "id": "A5",
+     "text": "The trial reports participants' mean fingertip blood oxygen saturation after the walks."
+    }
+   ],
+   "output_contract_style": "field_descriptions",
+   "checked_aspects": "verdict label, quote of the deciding passage, page"
+  },
+  {
+   "case_id": "H-V2-verify-spartacus",
+   "type": "verify",
+   "language": "en",
+   "why_distinct": "Two-column urban radiation model study: the error formula names the reference denominator and neighboring positive and negative table entries distinguish orientation, time and flux quantity.",
+   "paper": {
+    "title": "Evaluation of vertically resolved longwave radiation in SPARTACUS-Urban 0.7.3 and the sensitivity to urban surface temperatures",
+    "first_author": "Stretton",
+    "year": 2023,
+    "identifier": "https://doi.org/10.5194/gmd-16-5931-2023"
+   },
+   "task": "Check each assertion in case.json against paper.pdf. For each give a verdict with the minimal verbatim evidence and its page. Do not use outside knowledge. Write /app/output/result.json following output_contract in case.json.",
+   "scope": null,
+   "assertions_to_check": [
+    {
+     "id": "A1",
+     "text": "Equation 8 expresses the normalised bias error as a percentage of the DART longwave flux."
+    },
+    {
+     "id": "A2",
+     "text": "In Table 2 at 05:45 UTC, the net wall longwave flux has a normalised bias error of −8.2%."
+    },
+    {
+     "id": "A3",
+     "text": "In Table 2 at 13:45 UTC, the upwelling clear-air longwave flux at the top of the canopy has a normalised bias error of −0.27%."
+    },
+    {
+     "id": "A4",
+     "text": "For Table 2 all facets were prescribed a surface temperature profile based on shortwave simulations."
+    },
+    {
+     "id": "A5",
+     "text": "The paper reports SPARTACUS-Urban's wall-clock runtime on an NVIDIA A100 GPU for the London domain."
+    }
+   ],
+   "output_contract_style": "field_descriptions",
+   "checked_aspects": "verdict label, quote of the deciding passage, page"
+  },
+  {
+   "case_id": "S01-split-insects",
+   "type": "split",
+   "language": "en",
+   "why_distinct": "seed case: PLOS ONE single-column ecology; abstract + first Discussion paragraph; nested JSON Schema contract",
+   "paper": {
+    "title": "More than 75 percent decline over 27 years in total flying insect biomass in protected areas",
+    "first_author": "Hallmann",
+    "year": 2017,
+    "identifier": "https://doi.org/10.1371/journal.pone.0185809"
+   },
+   "task": "Read paper.pdf. Decompose the key conclusions in the Abstract and the first paragraph of the Discussion into atomic, independently verifiable assertions. Bind each assertion to the minimal supporting evidence span with page and section. Record source metadata. Write /app/output/result.json following output_contract in case.json.",
+   "scope": "the Abstract and the first paragraph of the Discussion",
+   "output_contract_style": "json_schema",
+   "checked_aspects": "coverage of the key findings in scope, attribution of each value to its group, quote and page verification, metadata, forbidden overclaims"
+  },
+  {
+   "case_id": "S02-qa-attention",
+   "type": "qa",
+   "language": "en",
+   "why_distinct": "seed case: arXiv v7 ML paper; answers in tables and prose; one question not answerable",
+   "paper": {
+    "title": "Attention Is All You Need",
+    "first_author": "Vaswani",
+    "year": 2017,
+    "identifier": "https://arxiv.org/abs/1706.03762"
+   },
+   "task": "Answer each question in case.json from paper.pdf only. Every answer must give its evidence (verbatim quote and page). If the paper does not report something, say so. Write /app/output/result.json following output_contract in case.json.",
+   "scope": null,
+   "questions": [
+    {
+     "id": "Q1",
+     "question": "What BLEU score does the big Transformer reach on WMT 2014 English-to-German?"
+    },
+    {
+     "id": "Q2",
+     "question": "How long did training of the big model take and on what hardware?"
+    },
+    {
+     "id": "Q3",
+     "question": "What dropout rate was used for the base model?"
+    },
+    {
+     "id": "Q4",
+     "question": "How many parameters does the Transformer (big) model have according to Table 3?"
+    },
+    {
+     "id": "Q5",
+     "question": "What was the model's BLEU score on WMT 2014 English-to-Chinese?"
+    }
+   ],
+   "output_contract_style": "field_list",
+   "checked_aspects": "answer value and unit, not-reported handling, quote and page verification"
+  },
+  {
+   "case_id": "S03-verify-ioannidis",
+   "type": "verify",
+   "language": "en",
+   "why_distinct": "seed case: three-column PLoS Med essay with ligature splits; verdict mix incl. contradicted",
+   "paper": {
+    "title": "Why Most Published Research Findings Are False",
+    "first_author": "Ioannidis",
+    "year": 2005,
+    "identifier": "https://doi.org/10.1371/journal.pmed.0020124"
+   },
+   "task": "Check each assertion in case.json against paper.pdf. For each give a verdict with the minimal verbatim evidence and its page. Do not use outside knowledge. Write /app/output/result.json following output_contract in case.json.",
+   "scope": null,
+   "assertions_to_check": [
+    {
+     "id": "A1",
+     "text": "The paper argues that most published research findings are false."
+    },
+    {
+     "id": "A2",
+     "text": "The paper shows that a research finding is less likely to be true when the studies are smaller."
+    },
+    {
+     "id": "A3",
+     "text": "The paper reports an empirical survey of 1,000 published clinical trials."
+    },
+    {
+     "id": "A4",
+     "text": "Greater flexibility in designs, definitions and outcomes increases the probability that a finding is true."
+    },
+    {
+     "id": "A5",
+     "text": "The paper was published in PLoS Medicine in 2005."
+    }
+   ],
+   "output_contract_style": "field_descriptions",
+   "checked_aspects": "verdict label, quote of the deciding passage, page"
+  }
+ ]
+}

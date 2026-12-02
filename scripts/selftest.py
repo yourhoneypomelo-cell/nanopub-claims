@@ -131,7 +131,34 @@ def main():
         check("not reported item is success with an uncertainty entry",
               res["运行状态"] == "success" and any(u.get("对象") == "Q2" for u in res["不确定项"]), res["不确定项"])
 
-        # 4. contract parsing helpers
+        # 4. exception handling: no material, empty material, a contract field the draft must supply
+        nom = case_dir(tmp, "nomat", {"case_id": "EX-none", "material": {"file": "missing.pdf"},
+                                      "output_contract": ["case_id", "claims", "sources", "run_status"]}, {})
+        work, out = os.path.join(tmp, "nomat", "work"), os.path.join(tmp, "nomat", "out")
+        brief = run(["prepare", "--input", nom, "--work", work, "--output", out])
+        res = load(os.path.join(out, "result.json"))
+        check("missing material is reported, status cannot_determine",
+              "NO MATERIAL" in brief and res.get("run_status") == "cannot_determine", (brief[:200], res.get("run_status")))
+        emp = case_dir(tmp, "empty", {"case_id": "EX-empty", "material": {"file": "paper.txt"},
+                                      "output_contract": {"case_id": "string", "assertions": "list",
+                                                          "experiment_count": "number of experiments", "status": "s"}},
+                       {"paper.txt": "Results\nThree experiments were run. All three replicated the effect.\n"})
+        work, out = os.path.join(tmp, "empty", "work"), os.path.join(tmp, "empty", "out")
+        run(["prepare", "--input", emp, "--work", work, "--output", out])
+        write_draft(work, "draft-01.json", {"assertions": [
+            {"id": "A1", "text": "Three experiments were run.", "subject": "study", "predicate": "has_value",
+             "object": "three experiments", "quote": "Three experiments were run"}]})
+        receipt = run(["build", "--work", work, "--output", out])
+        check("unknown contract field is reported as unfilled", "unfilled: experiment_count" in receipt, receipt[:500])
+        write_draft(work, "draft-02.json", {"fields": {"experiment_count": 3}})
+        run(["build", "--work", work, "--output", out])
+        check("fields override fills it", load(os.path.join(out, "result.json")).get("experiment_count") == 3)
+        write_draft(work, "draft-03.json", "{not json at all")
+        receipt = run(["build", "--work", work, "--output", out])
+        check("unreadable draft is reported and earlier drafts are kept",
+              "DRAFT NOT READ draft-03.json" in receipt and "1 assertions" in receipt, receipt[:300])
+
+        # 5. contract parsing helpers
         f, schema, _ = contract.parse_contract(["case_id", "claims", "sources", "run_status"])
         roles = {n: contract.role_of(n) for n, _ in f}
         check("list contract roles", roles == {"case_id": "case_id", "claims": "assertions", "sources": "source",

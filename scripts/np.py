@@ -810,6 +810,10 @@ def _finish(st, sources, work, out, dr, file_reports, assertions, answers, verdi
                       "explanation": r.get("explanation")}, **{k: v for k, v in f.items() if k != "id"})
             if r.get("corrected"):
                 f["corrected"] = r["corrected"]
+        if len(f["evidence"]) <= 1:
+            f["_single_ev"] = True
+        if not f["issues"]:
+            f.pop("issues")
         return {k: v for k, v in f.items() if v is not None or k in ("page", "evidence_quote")}
 
     def flat_source(s):
