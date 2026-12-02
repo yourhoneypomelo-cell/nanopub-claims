@@ -1,39 +1,43 @@
 # Gain over a base agent, measured
 
 Same model (Qwen3.8-27B), same case, same budget (900 s, 16k tokens per reply), same runtime
-(DeepSeekRuntime headless). The base run gets the identical task text without the skill.
+(DeepSeekRuntime headless). The base run gets the identical task text without the skill. Scores come from
+`ops/bench/score.py`: coverage of a hidden answer key (50 of 100 points), verbatim evidence found in the
+PDF, page correctness, metadata, honesty.
 
-| case | with skill | base agent | gain | what the base agent missed |
-| --- | --- | --- | --- | --- |
-| G2-01 LIGO letter | 100.0 | 54.5 | +45.5 | the abstract's headline numbers were never quoted |
-| G1-06 GPT-4 report | 97.5 | 55.0 | +42.5 | table results skipped |
-| G1-04 GAN | 95.6 | 53.9 | +41.7 | table results skipped |
-| G1-01 ResNet | 35.0 | 0.0 | +35.0 | both hit the 16k cap; the skill had claims saved, the base had no output |
-| S01 insects | 95.4 | 97.5 | -2.1 | prose-only paper: the base covers more, but is slower and its quotes are not verifiable |
-| **mean of these five** | **84.7** | **52.2** | **+32.5** | |
+## Corrected result (2026-12-02)
 
-Run records: `.tmp/bench/loop_skill_r2.jsonl`, `.tmp/bench/loop_base_r1.jsonl` in the development
-workspace (not shipped). Scoring follows `ops/bench/score.py`: coverage of a hidden answer key, verbatim
-evidence found in the PDF, page correctness, metadata, and honesty (a forbidden fact stated as supported
-costs points).
+An earlier version of this document claimed a +32.5 average gain on split cases. That was a **scoring bug**:
+base-agent rows were typed `row` and the split branch counted only `claim`, so every base split case was
+scored with 0 coverage. After the fix:
 
-## Where the gain comes from
+| case | with skill | base agent | difference |
+| --- | --- | --- | --- |
+| G2-01 LIGO letter | 100.0 | 99.6 | +0.4 |
+| G1-06 GPT-4 report | 98.8 | 100.0 | -1.2 |
+| G1-04 GAN | 93.8 | 84.2 | +9.6 |
+| S01 insects | 94.2 | 98.8 | -4.6 |
+| G1-01 ResNet | 75.8 | 0.0 (no output: 16k cap) | +75.8 |
+| **mean of the four cases where both produced output** | **96.7** | **95.7** | **+1.0** |
 
-1. **Table values.** The base agent writes prose conclusions and skips tables; the skill lists table rows
-   with their header (`np.py tables`) and each claim copies a row verbatim, so the numbers are both found
-   and checkable. Three of the four large gains are this.
-2. **Verbatim evidence with a verified page.** The base agent's answers carry quotes that it rewrote; the
-   skill rejects a quote that is not in the text and verifies the page on the PDF.
-3. **Structure written for programs.** One nanopublication per claim (assertion, provenance with a W3C
-   quote selector, pubinfo with the source DOI and file hash) plus JSON-LD and CSV; the base agent writes
-   one JSON object of prose.
-4. **Failure leaves less damage.** On G1-01 both sides hit the 16k cap; the skill had already saved claims,
-   the base had nothing.
+**On assertion splitting the skill is not better than the base agent.** The base model reads the paper and
+writes atomic claims well; on three of four cases it matches or beats the skill by a few points, and it is
+faster. The skill's advantage is confined to tables and to not failing completely:
 
-## Where the gain is not
+- GAN: the base agent missed the table results the skill quotes (+9.6).
+- ResNet: both hit the 16k reply cap; the skill had saved claims (75.8), the base had nothing (0).
 
-- Answers whose every conclusion is in prose (S01): the base agent is competitive, and faster per useful
-  answer. The skill trades some coverage for checkable evidence and exports.
-- Time: the skill spends calls on locating and checking. Runs took 270-900 s; the base runs 150-400 s.
-  The slow cases are wide scopes; the skill's budget rule (finalize by call 18) keeps the worst case
-  bounded but does not make it fast.
+## Where a real gain was measured
+
+- **Verification** (S03 Ioannidis, one pair): skill 100, base 86.2. The base agent's verdicts were right;
+  its evidence pages were wrong.
+- **Questions**: base runs for four QA cases are being measured; the earlier pair (S02) was 100 vs 89.5
+  before the scorer fix and is re-scored with it.
+
+## What this means for the entry
+
+The score claim that survives evidence is **evidence quality and structure**, not coverage:
+verbatim quotes with a page verified on the PDF, a controlled relation, source metadata with a hash,
+one nanopublication per claim (passing nanopub-py and nanopub-java structure checks), CSV/JSON-LD export.
+A reviewer who compares only the claim lists will see near parity; the difference is in what can be checked
+afterwards, and in a failure that leaves usable output instead of nothing.
