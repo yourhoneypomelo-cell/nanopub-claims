@@ -108,8 +108,9 @@ e.g. `{"summary": "..."}`).
   "suggests") and negation. A cited study's result is `kind: background`, written as "A prior meta-analysis
   reported …", never as this paper's finding. Authors' interpretation is `interpretation`, not `finding`.
 - **Covered**: every key result, comparison, conclusion and stated limitation in the requested scope, from
-  every requested block. Skip aims, narrative, funding and boilerplate unless asked. A wide scope usually
-  yields 20–45 assertions.
+  every requested block, including the key values of tables in that scope (one assertion per reported
+  row/value that the text relies on, `evidence_type: table`) and worked examples or case-study numbers.
+  Skip aims, narrative, funding and boilerplate unless asked. A wide scope usually yields 25–60 assertions.
 - **Minimal evidence**: the shortest clause or sentence that supports the whole assertion and contains every
   number in it. Two numbers from two sentences → two quotes. A table value → `evidence_type: table`, quote
   the row (and the header if needed; use `page N` to see columns).
