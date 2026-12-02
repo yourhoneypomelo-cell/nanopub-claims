@@ -70,6 +70,16 @@ def run(input_dir, work, output):
         else:
             path = m["path"]
         doc = extract.build_document(sid, path, work)
+        if not doc["paragraphs"]:
+            # retry once: OCR pipelines fail intermittently (temp dir, tesseract process), and a source
+            # with 0 paragraphs makes every later quote check fail
+            import shutil as _sh
+            doc = extract.build_document(sid, path, work)
+            if doc["paragraphs"]:
+                doc["extraction"]["retried"] = True
+            elif _sh.which("pdftoppm") or _sh.which("tesseract"):
+                problems.append("%s: extraction returned no paragraphs even after a retry (%s)" % (
+                    sid, "; ".join(doc["extraction"].get("errors") or [])[:200]))
         doc["original_path"] = m.get("path") or "case.json" + (m.get("case_pointer") or "")
         doc["case_pointer"] = m.get("case_pointer")
         entry = caseio.entry_for(case, m.get("case_pointer"))
