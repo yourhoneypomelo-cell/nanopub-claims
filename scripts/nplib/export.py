@@ -27,7 +27,19 @@ PREFIXES = {
     "rel": "https://w3id.org/np/local/relation/",
     "ent": "https://w3id.org/np/local/entity/",
     "nps": "https://w3id.org/np/local/schema#",
+    "hycl": "http://purl.org/petapico/o/hycl#",
 }
+TOOL_IRI = "https://github.com/yourhoneypomelo-cell/nanopub-claims"
+LICENSE_IRI = "https://creativecommons.org/licenses/by/4.0/"
+AIDA_BASE = "http://purl.org/aida/"
+
+
+def aida_iri(statement):
+    from urllib.parse import quote_plus
+    t = re.sub(r"\s+", " ", (statement or "").strip())
+    if not t.endswith("."):
+        t = t.rstrip(".;:,!? ") + "."
+    return "<%s%s>" % (AIDA_BASE, quote_plus(t, safe=""))
 
 
 def lit(s, lang=None, dtype=None):
@@ -57,7 +69,7 @@ def np_id(case_id, claim):
     h = hashlib.sha256(json.dumps([case_id, claim["claim_id"], claim["statement"],
                                    [e.get("span") for e in claim.get("evidence", [])]],
                                   ensure_ascii=False).encode("utf-8")).hexdigest()[:16]
-    return "%s%s/%s-%s" % (NP_BASE, re.sub(r"[^0-9A-Za-z_-]+", "_", str(case_id)), claim["claim_id"], h)
+    return ("%s%s/%s-%s" % (NP_BASE, re.sub(r"[^0-9A-Za-z_-]+", "_", str(case_id)), claim["claim_id"], h)).lower()
 
 
 def _lang(s):
@@ -72,9 +84,9 @@ def trig(result, vocab, created):
         if c.get("support_status") not in ("supported", "partially_supported"):
             continue
         base = np_id(result.get("case_id"), c)
-        npi, head, asr, prov, info = (iri(base), iri(base + "#Head"), iri(base + "#assertion"),
-                                      iri(base + "#provenance"), iri(base + "#pubinfo"))
-        claim_iri = iri(base + "#claim")
+        npi, head, asr, prov, info = (iri(base), iri(base + "/Head"), iri(base + "/assertion"),
+                                      iri(base + "/provenance"), iri(base + "/pubinfo"))
+        claim_iri = iri(base + "/claim")
         rel = c.get("relation") or "other"
         rel_iri = (vocab["relation_types"].get(rel) or {}).get("iri")
         pred = iri(rel_iri) if rel_iri else "rel:" + rel
@@ -89,7 +101,9 @@ def trig(result, vocab, created):
              "  %s %s %s ." % (s_iri, pred, o_iri),
              "  %s rdfs:label %s ." % (s_iri, lit(c.get("subject"), _lang(c.get("subject")))),
              "  %s rdfs:label %s ." % (o_iri, lit(c.get("object"), _lang(c.get("object")))),
-             "  %s a npx:Assertion ; rdfs:label %s ;" % (claim_iri, lit(c.get("statement"), _lang(c.get("statement")))),
+             "  %s npx:asSentence %s ." % (asr, aida_iri(c.get("statement"))),
+             "  %s a hycl:AIDA-Sentence ." % aida_iri(c.get("statement")),
+             "  %s a hycl:Statement ; rdfs:label %s ;" % (claim_iri, lit(c.get("statement"), _lang(c.get("statement")))),
              "    nps:subject %s ; nps:predicate %s ; nps:object %s ;" % (s_iri, pred, o_iri),
              "    nps:relationType %s ; nps:claimType %s ; nps:certainty %s ." % (
                  lit(rel), lit(c.get("claim_type")), lit(c.get("certainty")))]
@@ -104,24 +118,32 @@ def trig(result, vocab, created):
                 continue
             src = srcs.get(e.get("source_id")) or {}
             src_iri = iri(src.get("iri") or "urn:unknown-source")
-            ev = iri(base + "#evidence-" + str(e.get("evidence_id")))
+            ev = iri(base + "/evidence-" + str(e.get("evidence_id")))
             p += ["  %s prov:wasDerivedFrom %s ." % (asr, src_iri),
                   "  %s cito:%s %s ." % (claim_iri, "isSupportedBy" if e.get("stance") != "contradicts" else
                                          "isDisputedBy", ev),
-                  "  %s a oa:Annotation ; oa:hasTarget [ oa:hasSource %s ; oa:hasSelector [ a oa:TextQuoteSelector ;"
-                  " oa:exact %s ] ] ;" % (ev, src_iri, lit(e.get("span"), _lang(e.get("span")))),
+                  "  %s a oa:Annotation ; oa:hasBody %s ; oa:hasTarget [ oa:hasSource %s ; oa:hasSelector [ a oa:TextQuoteSelector ;"
+                  " oa:exact %s ] ] ;" % (ev, claim_iri, src_iri, lit(e.get("span"), _lang(e.get("span")))),
                   "    nps:page %s ; nps:paragraphId %s ; nps:section %s ;" % (
                       lit(e.get("page"), dtype="integer") if e.get("page") else lit(""), lit(e.get("pid")),
                       lit(e.get("section") or "")),
                   "    nps:evidenceType %s ; nps:matchType %s ; nps:matchSimilarity %s ." % (
                       lit(e.get("evidence_type")), lit(e.get("match")),
-                      lit(e.get("similarity"), dtype="decimal"))]
-        p += ["  %s nps:supportStatus %s ; nps:confidence %s ." % (
-            claim_iri, lit(c.get("support_status")), lit(c.get("confidence"), dtype="decimal")), "}", ""]
+                      lit(e.get("similarity") if e.get("similarity") is not None else 0, dtype="decimal"))]
+        p += ["  %s prov:wasGeneratedBy %s ." % (asr, iri(base + "/activity")),
+              "  %s a prov:Activity ; prov:wasAssociatedWith %s ." % (iri(base + "/activity"), iri(TOOL_IRI)),
+              "  %s a prov:SoftwareAgent ." % iri(TOOL_IRI),
+              "  %s nps:supportStatus %s ; nps:confidence %s ." % (
+            claim_iri, lit(c.get("support_status")), lit(c.get("confidence") if c.get("confidence") is not None
+                                                        else 0, dtype="decimal")), "}", ""]
         lines += p
         lines += ["%s {" % info,
                   "  %s dct:created %s ;" % (npi, lit(created, dtype="dateTime")),
-                  "    prov:wasAttributedTo %s ;" % lit("nanopub-claims skill (automated extraction, unreviewed)"),
+                  "    rdfs:label %s ;" % lit(c.get("statement"), _lang(c.get("statement"))),
+                  "    npx:hasNanopubType hycl:AIDA-Sentence ;",
+                  "    dct:creator %s ; dct:license %s ;" % (iri(TOOL_IRI), iri(LICENSE_IRI)),
+                  "    npx:introduces %s ;" % claim_iri,
+                  "    rdfs:comment %s ;" % lit("nanopub-claims skill (automated extraction, unreviewed)"),
                   "    dct:source %s ;" % iri((srcs.get((c.get("evidence") or [{}])[0].get("source_id")) or {})
                                              .get("iri") or "urn:unknown-source"),
                   "    nps:caseId %s ; nps:claimId %s ." % (lit(result.get("case_id")), lit(c.get("claim_id")))]
