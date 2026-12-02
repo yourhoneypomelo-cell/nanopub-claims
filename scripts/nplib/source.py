@@ -182,6 +182,21 @@ def _locate_line(doc, needle):
 def _plausible_title(t):
     if not t or len(t) < 8 or len(t) > 300:
         return False
+    if re.match(r"^\s*(keywords?|key words|abstract|摘\s*要|关键词|open\s*\S{0,3}\s*access|citation|received)\b",
+                t, re.I):
+        return False
+    letters = sum(1 for c in t if c.isalpha())
+    if letters < 0.6 * len(t.replace(" ", "")) or re.search(r"[\x00-\x08\x0b-\x1f]", t):
+        return False
+    if re.search(r"第\s*\d+\s*卷|\d+\s*卷\s*第?\s*\d+\s*期|vol\.\s*\d+|volume\s+\d+", t, re.I):
+        return False
+    if re.search(r"[\u4e00-\u9fff]{2,4}\s*[∗*]?\s*\d(?:,\d)*\s*[,，、]", t):  # a Chinese by-line with affiliations
+        return False
+    if re.fullmatch(r"(?i)plos\s+\w+|nature|science|cell|molecules|buildings|sensors|sustainability|"
+                    r"scientific reports|elife|peerj", t.strip()):
+        return False
+    if not tn.is_cjk(t) and len(t.split()) < 2:
+        return False
     low = t.lower()
     bad = ("microsoft word", ".doc", ".pdf", "untitled", "article", "manuscript", "title", "slide")
     return not any(low.strip() == b or low.startswith(b) for b in bad) and not DOI_RE.search(t)
@@ -191,7 +206,10 @@ NAME_TOKEN = re.compile(r"^[A-Z][A-Za-z'\u00C0-\u024F.-]+$")
 NOT_NAME = re.compile(r"\b(university|department|institute|school|college|hospital|center|centre|laborator|"
                       r"academic|editor|abbreviation|correspond|e-?mail|received|accepted|published|copyright|"
                       r"funding|competing|citation|journal|vol\.|issue|abstract|keywords|introduction|and the|"
-                      r"food|drug|administration|press|inc\.|ltd|foundation|google|research|lab\b)", re.I)
+                      r"food|drug|administration|press|inc\.|ltd|foundation|google|research|lab\b|revised|version|"
+                      r"preprint|draft|january|february|march|april|june|july|august|september|october|november|"
+                      r"december|\bjan\b|\bfeb\b|\bmar\b|\bapr\b|\bjun\b|\bjul\b|\baug\b|\bsep\b|\boct\b|\bnov\b|"
+                      r"\bdec\b|berkeley|\buc\b|corporation|microsoft|openai|deepmind|meta ai|collaboration)", re.I)
 
 
 def _split_authors(line):
@@ -203,15 +221,23 @@ def _split_authors(line):
     s = re.sub(r"(?<=[a-z\u4e00-\u9fff])\s?\d+(?:\s*,\s*\d+)*", " ", s)  # superscript affiliation numbers
     s = re.sub(r"\(\s*\d+\s*\)", " ", s)
     if tn.is_cjk(s):
+        s = re.sub(r"(?<=[\u4e00-\u9fff])[ \u3000]+(?=[\u4e00-\u9fff])", "", s)
         parts = re.split(r"[，,、;；\s]+", s)
-        return [p for p in parts if 2 <= len(p) <= 4 and all("\u4e00" <= c <= "\u9fff" for c in p)][:30]
+        stop = {"作者", "摘要", "关键词", "通讯作者", "单位", "中国", "北京", "上海", "重庆", "大学", "学院", "研究",
+                "收稿日期", "基金项目", "引言", "前言"}
+        return [p for p in parts if 2 <= len(p) <= 4 and all("\u4e00" <= c <= "\u9fff" for c in p)
+                and p not in stop and not p.endswith(("大学", "学院", "研究所", "医院"))
+                and not re.search("[第卷期年月日]", p)][:30]
     parts = re.split(r"\s*(?:,|;|\band\b|&)\s*", s)
     out = []
     for p in parts:
         p = re.sub(r"\s+[a-f](?:,[a-f])*$", "", p.strip())  # trailing affiliation letters
-        p = p.strip(" .,")
+        p = re.sub(r"(?<=[a-z\u00e0-\u024f])(?:ID|[IVX]{1,3})$", "", p)  # ORCID icon or roman affiliation mark
+        p = p.strip(" .,'’")
         words = p.split()
         if not (2 <= len(words) <= 5) or NOT_NAME.search(p):
+            continue
+        if any(re.fullmatch(r"[A-Z]{2,}|[IVX]+\.", w) for w in words):
             continue
         if sum(1 for w in words if NAME_TOKEN.match(w) or re.fullmatch(r"[A-Z]\.?", w)) < len(words):
             continue
@@ -272,6 +298,7 @@ def detect_metadata(doc, raw_pages, file_meta, path):
     if m:
         md["arxiv_id"] = m.group(1) + (m.group(2) or "")
         found["arxiv_id"] = "page 1 arXiv stamp"
+        md["arxiv_first_submitted"] = "20%s-%s" % (m.group(1)[:2], m.group(1)[2:4])
         if m.group(2):
             md["version"] = "arXiv preprint %s" % m.group(2)
             found["version"] = "arXiv identifier"
@@ -285,14 +312,21 @@ def detect_metadata(doc, raw_pages, file_meta, path):
         cands = [p for p in p1 if p.get("max_size") and 8 <= len(p["text"]) <= 300
                  and not DOI_RE.search(p["text"]) and not re.search(r"https?://|©|copyright|journal|vol\.|"
                                                                     r"received|issn|open access", p["text"], re.I)]
-        if cands:
-            top = max(c["max_size"] for c in cands)
-            big = [c for c in cands if c["max_size"] >= top - 0.5]
+        sizes = sorted({round(c["max_size"], 1) for c in cands}, reverse=True)
+        for top in sizes[:4]:
+            big = [c for c in cands if abs(c["max_size"] - top) <= 0.5]
             t = tn.collapse(" ".join(c["text"] for c in big[:2]))
+            if not _plausible_title(t) and big:
+                t = tn.collapse(big[0]["text"])
+            t = re.sub(r"^(?:original\s+)?(?:research\s+)?(?:article|review|communication|letter|"
+                       r"brief report)\s+(?=[A-Z])", "", t, flags=re.I)
             if _plausible_title(t):
+                if t.upper() == t:
+                    t = re.sub(r"\b([A-Z]+)- (?!AND\b|OR\b)([A-Z]+)\b", r"\1\2", t)
                 md["title"] = t
                 found["title"] = "largest type on page 1 [%s]" % big[0]["pid"]
-        elif not any(p.get("max_size") for p in p1):
+                break
+        if not md["title"] and not any(p.get("max_size") for p in p1):
             # plain text: the first short line that is not a sentence
             for p in p1[:3]:
                 t = tn.collapse(p["text"])
@@ -314,11 +348,30 @@ def detect_metadata(doc, raw_pages, file_meta, path):
         order = [p["pid"] for p in p1]
         start = order.index(title_pid) + 1 if title_pid in order else 0
         for p in p1[start:start + 6]:
-            cand = _split_authors(p["text"])
+            cand = [c for c in _split_authors(p["text"])
+                    if not (md["title"] and tn.compact(c) in tn.compact(md["title"]))]
             if len(cand) >= 1 and len(" ".join(cand)) >= 0.45 * len(re.sub(r"[\d\s*,†‡§]", "", p["text"])):
                 md["authors"] = cand
                 found["authors"] = "by-line on page 1 [%s]" % p["pid"]
                 break
+        if not md["authors"] and raw_pages:
+            # one name per line (arXiv/conference style): lines between the title and the abstract
+            lines = [l.strip() for l in raw_pages[0]["text"].splitlines() if l.strip()]
+            tkey = tn.compact(md["title"] or "")[:30]
+            i0 = next((i for i, l in enumerate(lines) if tkey and tkey.startswith(tn.compact(l)[:20]) and
+                       len(tn.compact(l)) >= 6), -1)
+            names = []
+            for l in lines[i0 + 1:i0 + 40]:
+                if ABSTRACT_MARK.match(l) or re.match(r"^\s*(abstract|摘\s*要)", l, re.I):
+                    break
+                for chunk in re.split(r"\s{2,}|\t", l):
+                    got = _split_authors(chunk)
+                    if got and len(" ".join(got)) >= 0.6 * len(re.sub(r"[\d\s*,†‡§]", "", chunk)):
+                        names += [g for g in got if g not in names and not (tkey and tn.compact(g) in
+                                                                            tn.compact(md["title"] or ""))]
+            if 1 <= len(names) <= 40:
+                md["authors"] = names
+                found["authors"] = "name lines under the title on page 1"
     # year
     years = _year_candidates(first)
     if md["doi"]:
@@ -348,8 +401,8 @@ def detect_metadata(doc, raw_pages, file_meta, path):
     if not md["venue"]:
         for line in [l.strip() for l in first.splitlines()[:14]]:
             vm = re.search(r"([A-Z][A-Za-z &]{3,60}|[\u4e00-\u9fff]{2,20})\s*,?\s*((?:19|20)\d{2})\s*,\s*(\d+)\s*\((\d+)\)", line)
-            vm2 = re.search(r"((?:[A-Z][A-Za-z.&-]*\s+){1,8}[A-Z][A-Za-z.&-]*)\s+(\d{1,4})\s*\((\d{1,3})\)\s*[:,]\s*"
-                            r"([A-Za-z]?\d+(?:\s*[-–]\s*\d+)?)", line)
+            vm2 = re.search(r"((?:[A-Z][A-Za-z.&-]*\s+(?:(?:of|and|the|for|in|on|&)\s+)?){1,8}[A-Z][A-Za-z.&-]*)\s+"
+                            r"(\d{1,4})\s*\((\d{1,3})\)\s*[:,]\s*([A-Za-z]?\d+(?:\s*[-–]\s*\d+)?)", line)
             if vm or vm2:
                 md["venue"] = tn.collapse(vm.group(0) if vm else vm2.group(0))[:120]
                 found["venue"] = "journal line on page 1"
@@ -409,6 +462,7 @@ def build_sources(materials, work_dir):
         sid = "S%d" % i
         doc = extract.build_document(sid, path, work_dir)
         label_abstract(doc)
+        number_sections(doc)
         if os.path.splitext(path)[1].lower() == ".pdf":
             raw = raw_page_lines(path)
         else:
@@ -517,6 +571,65 @@ def _label_to_pdf(n, doc):
     return None, None
 
 
+SEC_HEAD = re.compile(r"^\s*(\d{1,2}|[IVX]{1,5}(?=\.))((?:\.\d{1,2})*)\.?\s+([A-Z\u4e00-\u9fff][^\n]{2,})")
+SEC_REF = re.compile(r"\b(?:sections?|sect\.|secs?\.|§)\s*((?:(?:\d{1,2}|[IVX]{1,5})(?:\.\d{1,2})*\s*"
+                     r"(?:,|and|&|-|–|to)?\s*)+)", re.I)
+SEC_ZH = re.compile(r"第\s*([一二三四五六七八九十\d]{1,3})\s*[章节部分]")
+ZH_NUM = {"一": 1, "二": 2, "三": 3, "四": 4, "五": 5, "六": 6, "七": 7, "八": 8, "九": 9, "十": 10}
+ROMAN = {"I": 1, "II": 2, "III": 3, "IV": 4, "V": 5, "VI": 6, "VII": 7, "VIII": 8, "IX": 9, "X": 10, "XI": 11,
+         "XII": 12}
+SYNONYMS = [("abstract", "摘要"), ("introduction", "引言"), ("introduction", "前言"), ("methods", "方法"),
+            ("results", "结果"), ("discussion", "讨论"), ("conclusions", "结论"), ("conclusion", "结论")]
+TABLE_REF = re.compile(r"\b(table|tab\.|figure|fig\.|tabela|表|图)\s*([A-Z]?\d{1,3})", re.I)
+
+
+def _num(tok):
+    tok = tok.strip().rstrip(".")
+    if tok.upper() in ROMAN:
+        return str(ROMAN[tok.upper()])
+    return tok
+
+
+def number_sections(doc):
+    """Give each paragraph the number of the numbered section it sits in ('4', '4.2'), from headings that
+    start with a section number, even when extraction merged the heading with its first sub-heading."""
+    cur_top, cur_full = None, None
+    for p in doc.get("paragraphs") or []:
+        t = p["text"].strip()
+        m = SEC_HEAD.match(t)
+        top = _num(m.group(1)) if m else None
+        if not (m and top.isdigit() and int(top) <= 30 and p["kind"] in ("heading", "fragment", "body")
+                and len(t) < 220 and not t.rstrip().endswith((".", "。"))
+                and not re.match(r"^\d+\s+(?:department|school|university|college|institute|key lab)", t, re.I)):
+            m = None
+        if m:
+            if cur_top is None or int(top) >= int(cur_top) or m.group(2):
+                cur_top, cur_full = top, top + m.group(2)
+                if p["kind"] != "heading" and len(t) < 160:
+                    p["kind"] = "heading"
+        if re.match(r"^\s*(references|bibliography|参考文献|acknowledg)", t, re.I):
+            cur_top = cur_full = None
+        if cur_top:
+            p["secnum"] = cur_top
+            p["secpath"] = cur_full
+
+
+def _section_numbers(part):
+    nums = []
+    for m in SEC_REF.finditer(part):
+        for a, b in re.findall(r"(\d{1,2}|[IVX]{1,5}\b)(?:\.\d+)*(?:\s*(?:-|–|to)\s*(\d{1,2}|[IVX]{1,5}\b))?",
+                               m.group(1)):
+            a, b = _num(a), _num(b) if b else ""
+            if not a.isdigit() or (b and not b.isdigit()):
+                continue
+            lo, hi = int(a), int(b) if b else int(a)
+            nums += [str(n) for n in range(lo, min(hi, lo + 10) + 1)]
+    for m in SEC_ZH.finditer(part):
+        v = m.group(1)
+        nums.append(str(ZH_NUM.get(v, v)) if not v.isdigit() else v)
+    return sorted(set(nums), key=int)
+
+
 def resolve_scope(text, doc):
     """Requested blocks: [{'label','pages':[...],'sections':[...]}] from scope text. Empty list = whole paper."""
     if not text:
@@ -525,9 +638,12 @@ def resolve_scope(text, doc):
     blocks = []
     headings = sorted({p["section"] for p in doc["paragraphs"] if p.get("section")})
     # split the scope sentence into parts ("the Abstract (p. 1), the Results ... (p. 4), and the Discussion (pp. 6-7)")
-    parts = re.split(r";|,\s*(?:and\s+)?(?=the\s|\w+\s*\(p)|\band\s+(?=the\s)|、|；|，(?=\S*(?:第|摘要|结果|讨论))", text)
+    starts = r"(?=the\s|\w+\s*\(p|sections?\b|sect?\.|§|第|%s)" % "|".join(
+        re.escape(s) for s in KNOWN_SECTIONS if not tn.is_cjk(s))
+    parts = re.split(r";|,\s*(?:and\s+)?%s|\band\s+%s|、|；|，(?=\S*(?:第|摘要|结果|讨论))" % (starts, starts), text,
+                     flags=re.I)
     for part in parts:
-        part = part.strip(" ,.")
+        part = (part or "").strip(" ,.")
         if not part:
             continue
         pages = []
@@ -541,14 +657,28 @@ def resolve_scope(text, doc):
                 if note and note not in notes:
                     notes.append(note)
         names = re.findall(r"['\"‘“]([^'\"’”]{3,80})['\"’”]", part)
+        names += [n for n in re.findall(r"\(([^()]{6,100})\)", part) if not PAGE_RE.search(n) and
+                  not re.fullmatch(r"\s*pp?\.?\s*[\d\s,–-]+", n)]
         low = part.lower()
         for s in KNOWN_SECTIONS:
             if re.search(r"(?<![a-z])" + re.escape(s) + r"(?![a-z])", low) and not any(s in n.lower() for n in names):
                 names.append(s)
-        if not pages and not names:
+        for en, zh in SYNONYMS:
+            if any(n.lower() == en for n in names) and zh not in names:
+                names.append(zh)
+            if zh in names and en not in [n.lower() for n in names]:
+                names.append(en)
+        secnums = _section_numbers(part)
+        for kind, num in TABLE_REF.findall(part):
+            head = r"(?:table|tab\.|tabela|表)" if kind.lower().startswith(("tab", "表")) else r"(?:figure|fig\.|图)"
+            for p in doc["paragraphs"]:
+                if re.match(r"^\s*%s\s*%s\b" % (head, re.escape(num)), p["text"], re.I) and p["page"] not in pages:
+                    pages.append(p["page"])
+                    break
+        if not pages and not names and not secnums:
             continue
         blocks.append({"label": tn.collapse(re.sub(r"^(the|and)\s+", "", part, flags=re.I))[:120],
-                       "pages": sorted(pages), "sections": names})
+                       "pages": sorted(pages), "sections": names, "secnums": secnums})
     # match section names to headings found in the document
     for b in blocks:
         matched = []
@@ -558,19 +688,43 @@ def resolve_scope(text, doc):
                 hk = tn.compact(h)
                 if key and (key == hk or (len(key) > 4 and key in hk) or (len(hk) > 4 and hk in key)):
                     matched.append(h)
+        # a named section that is a numbered heading ("4. Method for ...") gives its number
+        for name in b["sections"]:
+            key = tn.compact(name)
+            if len(key) < 6:
+                continue
+            for p in doc["paragraphs"]:
+                if p.get("secnum") and SEC_HEAD.match(p["text"]) and (key in tn.compact(p["text"]) or
+                                                                      tn.compact(p["text"])[:40] in key):
+                    if p["secnum"] not in b["secnums"]:
+                        b["secnums"].append(p["secnum"])
+                    break
         b["matched_sections"] = sorted(set(matched))
+        if any(n.lower() in ("abstract", "摘要") for n in b["sections"]):
+            # an abstract printed inline ("…发布日期…摘 要本文…") has no heading of its own
+            b["extra_pids"] = [p["pid"] for p in doc["paragraphs"] if p["page"] <= 2 and p["kind"] != "reference"
+                               and re.search(r"摘\s*要|\babstract\b|\bsummary\b", p["text"][:400], re.I)
+                               and len(p["text"]) > 150]
+        b["pids"] = block_pids(b, doc)
+        b["derived_pages"] = sorted({p["page"] for p in doc["paragraphs"] if p["pid"] in set(b["pids"])})
+        if not b["pids"]:
+            notes.append("could not map \"%s\" to the text; read paper.md for it" % b["label"][:80])
     return blocks, notes
 
 
 def block_pids(block, doc):
-    """Paragraph ids inside one requested block: its pages, plus paragraphs under its named sections."""
+    """Paragraph ids inside one requested block: its pages, its numbered sections, and paragraphs under its
+    named sections (when no pages are given)."""
     pids = []
     pages = set(block.get("pages") or [])
     secs = set(block.get("matched_sections") or [])
+    nums = set(block.get("secnums") or [])
+    extra = set(block.get("extra_pids") or [])
     for p in doc["paragraphs"]:
         if p["kind"] in ("reference",):
             continue
-        if (pages and p["page"] in pages) or (not pages and p.get("section") in secs):
+        if ((pages and p["page"] in pages) or (nums and p.get("secnum") in nums) or p["pid"] in extra
+                or (not pages and not nums and p.get("section") in secs)):
             pids.append(p["pid"])
     return pids
 

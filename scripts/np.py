@@ -128,6 +128,22 @@ def cmd_prepare(a):
     return 0
 
 
+def _ranges(nums):
+    nums = sorted(set(int(n) for n in nums))
+    out, start, prev = [], None, None
+    for n in nums:
+        if start is None:
+            start = prev = n
+        elif n == prev + 1:
+            prev = n
+        else:
+            out.append(str(start) if start == prev else "%d-%d" % (start, prev))
+            start = prev = n
+    if start is not None:
+        out.append(str(start) if start == prev else "%d-%d" % (start, prev))
+    return ",".join(out)
+
+
 def _fmt_contract(oc):
     fields, schema, _ = contract.parse_contract(oc)
 
@@ -180,16 +196,25 @@ def _brief(st, sources, stats, secs):
         L.append("  metadata (auto-detected; confirm or correct in the draft \"source\" object):")
         L.append("    title: %s" % (md.get("title") or "NOT FOUND"))
         L.append("    authors: %s" % ("; ".join(md.get("authors") or []) or "NOT FOUND"))
-        L.append("    year: %s | doi: %s | venue: %s | version: %s" % (
-            md.get("year") or "NOT FOUND", md.get("doi") or md.get("arxiv_id") or "none printed",
+        L.append("    year: %s | %s | venue: %s | version: %s" % (
+            md.get("year") or "NOT FOUND", ("doi: " + md["doi"]) if md.get("doi") else
+            ("arXiv: " + md["arxiv_id"]) if md.get("arxiv_id") else "doi: none printed",
             md.get("venue") or "-", md.get("version") or "not stated"))
+        if not (md.get("title") and md.get("authors") and md.get("year")):
+            L.append("    -> read page 1 and give the missing values in the draft \"source\" object")
     blocks = (st["scope_blocks"] or {}).get(sources[0]["source_id"]) or []
     work = st["work"].replace("\\", "/")
     if blocks:
-        L.append("scope: " + " | ".join("%s -> PDF p.%s%s" % (b["label"][:60], ",".join(map(str, b["pages"])) or "?",
-                                                              " sections: " + ", ".join(b["matched_sections"])
-                                                              if b.get("matched_sections") else "")
-                                        for b in blocks))
+        def pg(b):
+            ps = b["pages"] or b.get("derived_pages") or []
+            return " PDF p." + _ranges(ps) if ps else ""
+
+        def secs(b):
+            s = ["section " + n for n in b.get("secnums") or []] + list(b.get("matched_sections") or [])[:4]
+            if s:
+                return " (" + ", ".join(s) + ")"
+            return "" if b["pages"] else " (no matching heading found; read paper.md)"
+        L.append("scope: " + " | ".join("%s ->%s%s" % (b["label"][:60], pg(b), secs(b)) for b in blocks))
         for n in st.get("scope_notes") or []:
             L.append("  note: " + n)
     if stats.get("scope"):
@@ -369,7 +394,7 @@ def build(st, sources, work, out, files=None, quiet=False, initial=False):
     loc = locate.Locator(sources) if sources else None
     dr, file_reports = draft.load_drafts(work, files) if not initial else (draft.load_drafts(work, [])[0], [])
     blocks = (st.get("scope_blocks") or {}).get(sources[0]["source_id"], []) if sources else []
-    scope_pages = sorted({p for b in blocks for p in b.get("pages", [])})
+    scope_pages = sorted({p for b in blocks for p in (b.get("pages") or []) + (b.get("derived_pages") or [])})
     prefer = scope_pages or None
     case_id = st["case_id"]
 
@@ -539,6 +564,8 @@ def _finish(st, sources, work, out, dr, file_reports, assertions, answers, verdi
              "pages": d.get("page_count"), "found_at": fa, "path": d.get("path")}
         if md.get("citation"):
             s["citation"] = md["citation"]
+        if md.get("arxiv_first_submitted"):
+            s["arxiv_first_submitted"] = md["arxiv_first_submitted"]
         if d.get("page_labels"):
             ks = sorted(int(k) for k in d["page_labels"])
             s["page_labels"] = "PDF p.%d-%d = printed p.%s-%s" % (ks[0], ks[-1], d["page_labels"].get(ks[0]) or
@@ -553,9 +580,16 @@ def _finish(st, sources, work, out, dr, file_reports, assertions, answers, verdi
     for b in blocks:
         pages = set(b.get("pages") or [])
         secs = set(b.get("matched_sections") or [])
-        cnt = sum(1 for a in ok_assertions if any((pages and e["page"] in pages) or (not pages and e.get("section")
-                                                                                       in secs) for e in a["evidence"]))
-        coverage.append({"label": b["label"], "pages": sorted(pages), "count": cnt})
+        bp = set(b.get("pids") or [])
+        if not bp and not pages and not secs:
+            continue  # block could not be mapped; prepare said so
+        cnt = sum(1 for a in ok_assertions if any(
+            (bp and e["pid"] in bp) or (pages and e["page"] in pages) or (not pages and not bp and e.get("section")
+                                                                          in secs) for e in a["evidence"]))
+        body = sum(1 for d in sources for p in d["paragraphs"] if p["pid"] in bp and p["kind"] == "body"
+                   and len(p["text"]) > 200)
+        coverage.append({"label": b["label"], "pages": sorted(pages or set(b.get("derived_pages") or [])),
+                         "count": cnt, "paragraphs": body})
     errors = [(x["id"], i) for x in assertions + answers + verdicts for i in x["issues"] if i["severity"] == "error"]
     warns = [(x["id"], i) for x in assertions + answers + verdicts for i in x["issues"] if i["severity"] == "warn"]
     uncertain = []
@@ -645,6 +679,9 @@ def _finish(st, sources, work, out, dr, file_reports, assertions, answers, verdi
     if any((d.get("extraction") or {}).get("ocr") for d in sources):
         limitations.append("OCR text may contain recognition errors; compare quotes with the page image.")
 
+    _link_same_findings(assertions)
+    quality = _quality_summary(assertions, answers, verdicts, srcs, uncertain)
+
     # ---------------- ids, nanopubs, flat views
     for a in assertions:
         a["np_id"] = export.np_iri(case_id, a)
@@ -686,7 +723,7 @@ def _finish(st, sources, work, out, dr, file_reports, assertions, answers, verdi
     res = {"case_id": case_id, "task_type": ttype, "status": status, "status_reason": reason, "sources": srcs,
            "sources_by_id": {s["source_id"]: s for s in srcs}, "assertions": assertions, "answers": answers,
            "verdicts": verdicts, "uncertain": uncertain, "coverage": coverage, "limitations": limitations,
-           "version": VERSION}
+           "version": VERSION, "quality": quality}
     highlight_note = None
     if publishable and not initial:
         pngs, highlight_note = export.highlight_pages({d["source_id"]: d for d in sources},
@@ -714,26 +751,39 @@ def _finish(st, sources, work, out, dr, file_reports, assertions, answers, verdi
 
     # ---------------- flat views and contract projection
     def ev_view(e):
-        return {k: e.get(k) for k in ("quote", "source_id", "page", "page_label", "section", "pid", "start", "end",
-                                      "match", "similarity", "locator", "prefix", "suffix", "rects", "highlight",
-                                      "end_pid", "agent_quote") if e.get(k) not in (None, "", [])}
+        keys = ("quote", "page", "page_label", "section", "pid", "start", "end", "end_pid", "match", "highlight",
+                "role")
+        v = {k: e.get(k) for k in keys if e.get(k) not in (None, "", [])}
+        if e.get("match") == "fuzzy":
+            v["similarity"] = e.get("similarity")
+        if len(sources) > 1:
+            v["source_id"] = e.get("source_id")
+        return v
 
     def flat_assertion(a):
         e0 = a["evidence"][0] if a["evidence"] else {}
         s0 = res["sources_by_id"].get(e0.get("source_id")) or (srcs[0] if srcs else {})
         f = {"id": a["id"], "np_id": a.get("np_id"), "text": a["text"], "subject": a["subject"],
-             "predicate": a["predicate"], "predicate_label": a.get("predicate_label"),
-             "predicate_iri": a.get("predicate_iri"), "relation_text": a.get("relation_text"),
-             "object": a["object"], "qualifiers": a.get("qualifiers") or {}, "kind": a["kind"],
-             "certainty": a["certainty"], "evidence_quote": e0.get("quote"),
+             "predicate": a["predicate"], "predicate_iri": a.get("predicate_iri"),
+             "relation_text": a.get("relation_text"), "object": a["object"], "qualifiers": a.get("qualifiers") or {},
+             "kind": a["kind"], "certainty": a["certainty"], "evidence_quote": e0.get("quote"),
              "page": e0.get("page"), "page_label": e0.get("page_label"), "section": e0.get("section"),
              "paragraph": e0.get("pid"), "locator": e0.get("locator"), "evidence_type": a["evidence_type"],
              "evidence": [ev_view(e) for e in a["evidence"]], "confidence": a["confidence"],
-             "confidence_basis": a["confidence_basis"], "support": a["check_status"], "status": a["check_status"],
+             "confidence_basis": a["confidence_basis"], "check_status": a["check_status"],
              "source_ref": s0.get("url") or s0.get("doi") or s0.get("file"),
              "issues": [i["code"] for i in a["issues"]]}
+        for k in ("predicate_iri", "relation_text", "page_label", "note"):
+            if not f.get(k) and k in f:
+                f.pop(k)
         if a.get("note"):
             f["note"] = a["note"]
+        if a.get("same_as"):
+            f["same_as"] = a["same_as"]
+        if not f["issues"]:
+            f.pop("issues")
+        if len(f["evidence"]) <= 1:
+            f["_single_ev"] = True  # the span is already in evidence_quote/page/section/paragraph/locator
         f["_groups"] = {
             "assertion": {k: f[k] for k in ("text", "subject", "predicate", "object", "qualifiers")},
             "provenance": {k: f[k] for k in ("evidence_quote", "page", "section", "paragraph", "evidence_type",
@@ -780,6 +830,7 @@ def _finish(st, sources, work, out, dr, file_reports, assertions, answers, verdi
              "uncertain": uncertain}
     canon = {"case_id": case_id, "task_type": ttype, "status": status, "status_reason": reason,
              "limitations": limitations, "exports": exports, "summary": (dr.get("fields") or {}).get("summary"),
+             "quality_summary": quality if not initial else None,
              "generated_by": {"skill": "nanopub-claims", "version": VERSION, "built_at": created},
              "change_log": _change_log(work, created, file_reports, len(assertions), len(answers) + len(verdicts),
                                        status, initial)}
@@ -797,6 +848,73 @@ def _finish(st, sources, work, out, dr, file_reports, assertions, answers, verdi
     _receipt(st, file_reports, assertions, answers, verdicts, coverage, errors, warns, status, reason, rep,
              exports, trig_ok, trig_detail, out, pending, highlight_note)
     return result
+
+
+QUALITY_CATEGORIES = [
+    ("overly_broad", "断言过宽", {"W_COMPOUND"}),
+    ("insufficient_evidence", "证据不足", {"E_NO_EVIDENCE", "E_QUOTE_NOT_FOUND", "E_NUMBER_NOT_IN_EVIDENCE",
+                                        "W_HEDGE_DROPPED", "W_QUOTE_REPAIRED", "W_AMBIGUOUS_QUOTE"}),
+    ("evidence_not_minimal", "证据非最小", {"W_LONG_EVIDENCE"}),
+    ("relation_type_error", "关系类型错误", {"W_PREDICATE_FREE", "W_NEGATION_MISMATCH"}),
+    ("subject_confusion", "主体混淆", {"W_SUBJECT_NOT_IN_TEXT", "W_NOT_SELF_CONTAINED", "W_NO_SUBJECT", "W_NO_OBJECT",
+                                    "W_CITED_WORK"}),
+    ("duplicate", "重复断言", {"W_DUPLICATE"}),
+    ("out_of_scope", "超出范围", {"W_OUT_OF_SCOPE"}),
+    ("malformed", "格式错误", {"E_ROW_INVALID", "E_NO_TEXT", "E_NO_ANSWER", "W_UNKNOWN_ITEM", "W_NO_EXPLANATION"}),
+]
+
+
+def _link_same_findings(assertions):
+    """Merge rule: assertions that state the same finding in different places (an abstract restating a
+    result) stay separate nanopublications, each with its own evidence, and are linked with same_as."""
+    sig = []
+    for a in assertions:
+        nums = frozenset(checks.canon(n)[0] for n in checks.numbers(a["text"]))
+        toks = set(tn.tokens(a["text"]))
+        sig.append((nums, toks))
+    for i, a in enumerate(assertions):
+        if a["check_status"] == "failed":
+            continue
+        for j in range(i):
+            b = assertions[j]
+            if b["check_status"] == "failed":
+                continue
+            (n1, t1), (n2, t2) = sig[i], sig[j]
+            if not t1 or not t2:
+                continue
+            jac = len(t1 & t2) / len(t1 | t2)
+            same_nums = n1 == n2
+            if (n1 and same_nums and jac >= 0.5) or (not n1 and not n2 and jac >= 0.75):
+                if a["evidence"] and b["evidence"] and a["evidence"][0]["pid"] != b["evidence"][0]["pid"]:
+                    a.setdefault("same_as", []).append(b["id"])
+                    b.setdefault("same_as", []).append(a["id"])
+
+
+def _quality_summary(assertions, answers, verdicts, srcs, uncertain):
+    items = assertions + answers + verdicts
+    cats = {}
+    for key, zh, codes in QUALITY_CATEGORIES:
+        hit = sorted({x["id"] for x in items for i in x["issues"] if i["code"] in codes})
+        cats[key] = {"label_zh": zh, "items": hit, "count": len(hit)}
+    miss = [u["text"] for u in uncertain if u["type"] == "metadata_missing"]
+    cats["source_missing"] = {"label_zh": "来源缺失", "items": miss, "count": len(miss)}
+    ev = [e for x in items for e in x["evidence"]]
+    match = {}
+    for e in ev:
+        match[e["match"]] = match.get(e["match"], 0) + 1
+    words = sorted(tn.word_count(e["quote"]) for e in ev) or [0]
+    etypes = {}
+    for x in items:
+        etypes[x.get("evidence_type") or "direct"] = etypes.get(x.get("evidence_type") or "direct", 0) + 1
+    in_vocab = sum(1 for a in assertions if a["predicate"] != "related_to")
+    return {"items": len(items), "verified": sum(1 for x in assertions if x.get("check_status") == "verified") +
+            sum(1 for x in answers + verdicts if not x["issues"]),
+            "blocked": sum(1 for x in items if any(i["severity"] == "error" for i in x["issues"])),
+            "categories": cats, "evidence_spans": len(ev), "evidence_match": match,
+            "evidence_words_median": words[len(words) // 2], "evidence_types": etypes,
+            "predicates_in_vocabulary": "%d/%d" % (in_vocab, len(assertions)),
+            "same_finding_links": sum(len(a.get("same_as") or []) for a in assertions) // 2,
+            "method": "deterministic checks in docs/RULES.md; categories follow the task's quality-check list"}
 
 
 def _change_log(work, created, file_reports, n_a, n_i, status, initial):
@@ -833,8 +951,8 @@ def _receipt(st, file_reports, assertions, answers, verdicts, coverage, errors, 
         if r.get("ok") and not r.get("rows"):
             L.append("  note %s: no assertions/answers/verdicts found (use the keys shown in SKILL.md)" % r["file"])
     if coverage:
-        L.append("coverage: " + " | ".join("%s p%s: %d" % (c["label"][:38], ",".join(map(str, c["pages"])) or "-",
-                                                             c["count"]) for c in coverage))
+        L.append("coverage (assertions with evidence per requested block): " + " | ".join(
+            "%s [p.%s]: %d" % (c["label"][:38], _ranges(c["pages"]) or "-", c["count"]) for c in coverage))
     if pending:
         L.append("unanswered items: " + ", ".join(pending))
     if errors:
@@ -856,9 +974,21 @@ def _receipt(st, file_reports, assertions, answers, verdicts, coverage, errors, 
         " | unfilled: " + ", ".join(sorted(set(un))[:8]) if un else "",
         " | schema problems: " + "; ".join(viol[:4]) if viol else ""))
     L.append("exports: " + "; ".join("%s" % k for k in exports) + ("" if trig_ok else " | TriG problem: " + trig_detail))
-    if status == "success" and not errors:
-        L.append("READY: every item is located in the source and checked; result.json and all exports are saved. "
-                 "Stop here unless a warning shows a wrong meaning (re-reading the outputs is not needed).")
+    unmapped = [b["label"] for b in (st.get("scope_blocks") or {}).get("S1", []) if not b.get("pids")]
+    if st.get("scope_text") and not (st.get("scope_blocks") or {}).get("S1"):
+        unmapped = [st["scope_text"][:120]]
+    thin = [c for c in coverage if c.get("paragraphs") and c["count"] < max(3, c["paragraphs"] // 5)]
+    if thin and status == "success":
+        L.append("thin coverage (advice): " + " | ".join("%s: %d assertions for %d paragraphs" % (
+            c["label"][:40], c["count"], c["paragraphs"]) for c in thin) + " — add the block's remaining key "
+                 "results if any, then build")
+    if status == "success" and not errors and unmapped:
+        L.append("READY*: every saved item passes the checks, but these requested parts could not be mapped to "
+                 "pages, so their coverage was not checked: %s. If your assertions already cover them, stop here."
+                 % "; ".join(u[:80] for u in unmapped))
+    elif status == "success" and not errors:
+        L.append("READY: every item is located in the source and checked, and every requested block has evidence; "
+                 "result.json and all exports are saved. Stop here (re-reading the outputs is not needed).")
     else:
         L.append("NEXT: " + _next_hint(st, errors, pending, coverage, reason))
     text = "\n".join(L)

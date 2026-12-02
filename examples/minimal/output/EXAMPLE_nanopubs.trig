@@ -1,0 +1,698 @@
+@prefix np: <http://www.nanopub.org/nschema#> .
+@prefix rdf: <http://www.w3.org/1999/02/22-rdf-syntax-ns#> .
+@prefix rdfs: <http://www.w3.org/2000/01/rdf-schema#> .
+@prefix xsd: <http://www.w3.org/2001/XMLSchema#> .
+@prefix prov: <http://www.w3.org/ns/prov#> .
+@prefix dct: <http://purl.org/dc/terms/> .
+@prefix oa: <http://www.w3.org/ns/oa#> .
+@prefix npx: <http://purl.org/nanopub/x/> .
+@prefix hycl: <http://purl.org/petapico/o/hycl#> .
+@prefix fabio: <http://purl.org/spar/fabio/> .
+@prefix bibo: <http://purl.org/ontology/bibo/> .
+@prefix cito: <http://purl.org/spar/cito/> .
+@prefix schema: <https://schema.org/> .
+@prefix npc: <https://w3id.org/nanopub-claims/schema#> .
+
+<https://w3id.org/nanopub-claims/example-split-shade/A1-e14116c097e2/Head> {
+  <https://w3id.org/nanopub-claims/example-split-shade/A1-e14116c097e2> a np:Nanopublication .
+  <https://w3id.org/nanopub-claims/example-split-shade/A1-e14116c097e2> np:hasAssertion <https://w3id.org/nanopub-claims/example-split-shade/A1-e14116c097e2/assertion> .
+  <https://w3id.org/nanopub-claims/example-split-shade/A1-e14116c097e2> np:hasProvenance <https://w3id.org/nanopub-claims/example-split-shade/A1-e14116c097e2/provenance> .
+  <https://w3id.org/nanopub-claims/example-split-shade/A1-e14116c097e2> np:hasPublicationInfo <https://w3id.org/nanopub-claims/example-split-shade/A1-e14116c097e2/pubinfo> .
+}
+
+<https://w3id.org/nanopub-claims/example-split-shade/A1-e14116c097e2/assertion> {
+  <https://w3id.org/nanopub-claims/example-split-shade/entity/40-shade-canopy-f17704f0> <http://purl.obolibrary.org/obo/RO_0002213> <https://w3id.org/nanopub-claims/example-split-shade/entity/volumetric-soil-moisture-at-10-cm-depth-336842b1> .
+  <https://w3id.org/nanopub-claims/example-split-shade/entity/40-shade-canopy-f17704f0> rdfs:label "40% shade canopy"@en .
+  <https://w3id.org/nanopub-claims/example-split-shade/entity/volumetric-soil-moisture-at-10-cm-depth-336842b1> rdfs:label "volumetric soil moisture at 10 cm depth"@en .
+  <https://w3id.org/nanopub-claims/example-split-shade/A1-e14116c097e2/statement> a hycl:AIDA-Sentence .
+  <https://w3id.org/nanopub-claims/example-split-shade/A1-e14116c097e2/statement> rdfs:label "In 24 experimental vineyard plots, plots under a 40% shade canopy retained 18.4% more volumetric soil moisture at 10 cm depth than open plots."@en .
+  <https://w3id.org/nanopub-claims/example-split-shade/A1-e14116c097e2/statement> rdf:subject <https://w3id.org/nanopub-claims/example-split-shade/entity/40-shade-canopy-f17704f0> .
+  <https://w3id.org/nanopub-claims/example-split-shade/A1-e14116c097e2/statement> rdf:predicate <http://purl.obolibrary.org/obo/RO_0002213> .
+  <https://w3id.org/nanopub-claims/example-split-shade/A1-e14116c097e2/statement> rdf:object <https://w3id.org/nanopub-claims/example-split-shade/entity/volumetric-soil-moisture-at-10-cm-depth-336842b1> .
+  <https://w3id.org/nanopub-claims/example-split-shade/A1-e14116c097e2/statement> npc:qualifier "population: 24 vineyard plots, one summer"@en .
+  <https://w3id.org/nanopub-claims/example-split-shade/A1-e14116c097e2/statement> npc:qualifier "comparator: open plots"@en .
+  <https://w3id.org/nanopub-claims/example-split-shade/A1-e14116c097e2/statement> npc:qualifier "magnitude: +18.4% (relative)"@en .
+}
+
+<https://w3id.org/nanopub-claims/example-split-shade/A1-e14116c097e2/provenance> {
+  <https://w3id.org/nanopub-claims/example-split-shade/A1-e14116c097e2/assertion> prov:wasDerivedFrom <https://doi.org/10.9999/jsa.2024.0045> .
+  <https://w3id.org/nanopub-claims/example-split-shade/A1-e14116c097e2/assertion> prov:wasGeneratedBy <https://w3id.org/nanopub-claims/example-split-shade/A1-e14116c097e2/activity> .
+  <https://w3id.org/nanopub-claims/example-split-shade/A1-e14116c097e2/activity> a prov:Activity .
+  <https://w3id.org/nanopub-claims/example-split-shade/A1-e14116c097e2/activity> prov:wasAssociatedWith <https://github.com/yourhoneypomelo-cell/nanopub-claims> .
+  <https://w3id.org/nanopub-claims/example-split-shade/A1-e14116c097e2/activity> prov:used <urn:sha256:d169ee3f54cf2b1ecc515b7344d6342d01237e5acc4658f0b86feccb7b32f52e> .
+  <https://w3id.org/nanopub-claims/example-split-shade/A1-e14116c097e2/assertion> npc:evidenceType "direct" .
+  <https://w3id.org/nanopub-claims/example-split-shade/A1-e14116c097e2/assertion> npc:assertionKind "finding" .
+  <https://w3id.org/nanopub-claims/example-split-shade/A1-e14116c097e2/evidence-1> a oa:Annotation .
+  <https://w3id.org/nanopub-claims/example-split-shade/A1-e14116c097e2/evidence-1> oa:hasBody <https://w3id.org/nanopub-claims/example-split-shade/A1-e14116c097e2/assertion> .
+  <https://w3id.org/nanopub-claims/example-split-shade/A1-e14116c097e2/evidence-1> oa:motivatedBy oa:describing .
+  <https://w3id.org/nanopub-claims/example-split-shade/A1-e14116c097e2/evidence-1> oa:hasTarget <https://w3id.org/nanopub-claims/example-split-shade/A1-e14116c097e2/evidence-1/target> .
+  <https://w3id.org/nanopub-claims/example-split-shade/A1-e14116c097e2/evidence-1/target> oa:hasSource <https://doi.org/10.9999/jsa.2024.0045> .
+  <https://w3id.org/nanopub-claims/example-split-shade/A1-e14116c097e2/evidence-1/target> oa:hasSelector <https://w3id.org/nanopub-claims/example-split-shade/A1-e14116c097e2/evidence-1/quote> .
+  <https://w3id.org/nanopub-claims/example-split-shade/A1-e14116c097e2/evidence-1/target> oa:hasSelector <https://w3id.org/nanopub-claims/example-split-shade/A1-e14116c097e2/evidence-1/page> .
+  <https://w3id.org/nanopub-claims/example-split-shade/A1-e14116c097e2/evidence-1/quote> a oa:TextQuoteSelector .
+  <https://w3id.org/nanopub-claims/example-split-shade/A1-e14116c097e2/evidence-1/quote> oa:exact "Shaded plots retained 18.4% more volumetric soil moisture than open plots at 10 cm depth"@en .
+  <https://w3id.org/nanopub-claims/example-split-shade/A1-e14116c097e2/evidence-1/quote> oa:prefix "e in 24 vineyard plots over one summer."@en .
+  <https://w3id.org/nanopub-claims/example-split-shade/A1-e14116c097e2/evidence-1/quote> oa:suffix ". The effect was not detected at 30 cm d"@en .
+  <https://w3id.org/nanopub-claims/example-split-shade/A1-e14116c097e2/evidence-1/page> a oa:FragmentSelector .
+  <https://w3id.org/nanopub-claims/example-split-shade/A1-e14116c097e2/evidence-1/page> dct:conformsTo <http://tools.ietf.org/rfc/rfc3778> .
+  <https://w3id.org/nanopub-claims/example-split-shade/A1-e14116c097e2/evidence-1/page> rdf:value "page=1" .
+  <https://w3id.org/nanopub-claims/example-split-shade/A1-e14116c097e2/evidence-1> npc:paragraphId "S1:p1.6" .
+  <https://w3id.org/nanopub-claims/example-split-shade/A1-e14116c097e2/evidence-1> npc:page "1"^^<http://www.w3.org/2001/XMLSchema#integer> .
+  <https://w3id.org/nanopub-claims/example-split-shade/A1-e14116c097e2/evidence-1> npc:matchType "exact" .
+  <https://w3id.org/nanopub-claims/example-split-shade/A1-e14116c097e2/evidence-1> npc:section "Abstract"@en .
+  <https://w3id.org/nanopub-claims/example-split-shade/A1-e14116c097e2/evidence-2> a oa:Annotation .
+  <https://w3id.org/nanopub-claims/example-split-shade/A1-e14116c097e2/evidence-2> oa:hasBody <https://w3id.org/nanopub-claims/example-split-shade/A1-e14116c097e2/assertion> .
+  <https://w3id.org/nanopub-claims/example-split-shade/A1-e14116c097e2/evidence-2> oa:motivatedBy oa:describing .
+  <https://w3id.org/nanopub-claims/example-split-shade/A1-e14116c097e2/evidence-2> oa:hasTarget <https://w3id.org/nanopub-claims/example-split-shade/A1-e14116c097e2/evidence-2/target> .
+  <https://w3id.org/nanopub-claims/example-split-shade/A1-e14116c097e2/evidence-2/target> oa:hasSource <https://doi.org/10.9999/jsa.2024.0045> .
+  <https://w3id.org/nanopub-claims/example-split-shade/A1-e14116c097e2/evidence-2/target> oa:hasSelector <https://w3id.org/nanopub-claims/example-split-shade/A1-e14116c097e2/evidence-2/quote> .
+  <https://w3id.org/nanopub-claims/example-split-shade/A1-e14116c097e2/evidence-2/target> oa:hasSelector <https://w3id.org/nanopub-claims/example-split-shade/A1-e14116c097e2/evidence-2/page> .
+  <https://w3id.org/nanopub-claims/example-split-shade/A1-e14116c097e2/evidence-2/quote> a oa:TextQuoteSelector .
+  <https://w3id.org/nanopub-claims/example-split-shade/A1-e14116c097e2/evidence-2/quote> oa:exact "We tested whether a 40% shade canopy changes soil moisture in 24 vineyard plots over one summer"@en .
+  <https://w3id.org/nanopub-claims/example-split-shade/A1-e14116c097e2/evidence-2/quote> oa:suffix ". Shaded plots retained 18.4% more volum"@en .
+  <https://w3id.org/nanopub-claims/example-split-shade/A1-e14116c097e2/evidence-2/page> a oa:FragmentSelector .
+  <https://w3id.org/nanopub-claims/example-split-shade/A1-e14116c097e2/evidence-2/page> dct:conformsTo <http://tools.ietf.org/rfc/rfc3778> .
+  <https://w3id.org/nanopub-claims/example-split-shade/A1-e14116c097e2/evidence-2/page> rdf:value "page=1" .
+  <https://w3id.org/nanopub-claims/example-split-shade/A1-e14116c097e2/evidence-2> npc:paragraphId "S1:p1.6" .
+  <https://w3id.org/nanopub-claims/example-split-shade/A1-e14116c097e2/evidence-2> npc:page "1"^^<http://www.w3.org/2001/XMLSchema#integer> .
+  <https://w3id.org/nanopub-claims/example-split-shade/A1-e14116c097e2/evidence-2> npc:matchType "exact" .
+  <https://w3id.org/nanopub-claims/example-split-shade/A1-e14116c097e2/evidence-2> npc:section "Abstract"@en .
+  <https://doi.org/10.9999/jsa.2024.0045> a fabio:JournalArticle .
+  <https://doi.org/10.9999/jsa.2024.0045> dct:title "Effects of a Shade Canopy on Soil Moisture in Experimental Vineyard Plots"@en .
+  <https://doi.org/10.9999/jsa.2024.0045> dct:creator "Ana Ribeiro"@en .
+  <https://doi.org/10.9999/jsa.2024.0045> dct:creator "Tomas Lindqvist"@en .
+  <https://doi.org/10.9999/jsa.2024.0045> dct:creator "Mei Chen"@en .
+  <https://doi.org/10.9999/jsa.2024.0045> dct:issued "2024"^^<http://www.w3.org/2001/XMLSchema#gYear> .
+  <https://doi.org/10.9999/jsa.2024.0045> bibo:doi "10.9999/jsa.2024.0045" .
+  <https://doi.org/10.9999/jsa.2024.0045> dct:isPartOf "Journal of Synthetic Agronomy 12(3): 45-52"@en .
+  <https://doi.org/10.9999/jsa.2024.0045> schema:version "published journal article (version of record); no revision number printed" .
+  <https://doi.org/10.9999/jsa.2024.0045> npc:fileSha256 "d169ee3f54cf2b1ecc515b7344d6342d01237e5acc4658f0b86feccb7b32f52e" .
+}
+
+<https://w3id.org/nanopub-claims/example-split-shade/A1-e14116c097e2/pubinfo> {
+  <https://w3id.org/nanopub-claims/example-split-shade/A1-e14116c097e2> dct:created "2026-12-02T14:14:21+00:00"^^<http://www.w3.org/2001/XMLSchema#dateTime> .
+  <https://w3id.org/nanopub-claims/example-split-shade/A1-e14116c097e2> dct:creator <https://github.com/yourhoneypomelo-cell/nanopub-claims> .
+  <https://w3id.org/nanopub-claims/example-split-shade/A1-e14116c097e2> dct:license <https://creativecommons.org/licenses/by/4.0/> .
+  <https://w3id.org/nanopub-claims/example-split-shade/A1-e14116c097e2> rdfs:label "In 24 experimental vineyard plots, plots under a 40% shade canopy retained 18.4% more volumetric soil moisture at 10 cm depth than open plots."@en .
+  <https://w3id.org/nanopub-claims/example-split-shade/A1-e14116c097e2> npx:introduces <https://w3id.org/nanopub-claims/example-split-shade/A1-e14116c097e2/statement> .
+  <https://w3id.org/nanopub-claims/example-split-shade/A1-e14116c097e2> npx:hasNanopubType hycl:AIDA-Sentence .
+  <https://w3id.org/nanopub-claims/example-split-shade/A1-e14116c097e2> npc:confidence "0.95"^^<http://www.w3.org/2001/XMLSchema#decimal> .
+  <https://w3id.org/nanopub-claims/example-split-shade/A1-e14116c097e2> npc:confidenceBasis "verbatim quote located on PDF p.1 (Abstract); directly stated; all 4 number(s) present in the quote" .
+  <https://w3id.org/nanopub-claims/example-split-shade/A1-e14116c097e2> npc:caseId "EXAMPLE-split-shade" .
+  <https://w3id.org/nanopub-claims/example-split-shade/A1-e14116c097e2> npc:localId "A1" .
+  <https://w3id.org/nanopub-claims/example-split-shade/A1-e14116c097e2> rdfs:comment "Generated by the nanopub-claims Skill from the quoted source; not yet reviewed or published to a nanopublication server." .
+}
+
+<https://w3id.org/nanopub-claims/example-split-shade/A2-0cd87ee28629/Head> {
+  <https://w3id.org/nanopub-claims/example-split-shade/A2-0cd87ee28629> a np:Nanopublication .
+  <https://w3id.org/nanopub-claims/example-split-shade/A2-0cd87ee28629> np:hasAssertion <https://w3id.org/nanopub-claims/example-split-shade/A2-0cd87ee28629/assertion> .
+  <https://w3id.org/nanopub-claims/example-split-shade/A2-0cd87ee28629> np:hasProvenance <https://w3id.org/nanopub-claims/example-split-shade/A2-0cd87ee28629/provenance> .
+  <https://w3id.org/nanopub-claims/example-split-shade/A2-0cd87ee28629> np:hasPublicationInfo <https://w3id.org/nanopub-claims/example-split-shade/A2-0cd87ee28629/pubinfo> .
+}
+
+<https://w3id.org/nanopub-claims/example-split-shade/A2-0cd87ee28629/assertion> {
+  <https://w3id.org/nanopub-claims/example-split-shade/entity/40-shade-canopy-f17704f0> <https://w3id.org/nanopub-claims/predicate/not_associated_with> <https://w3id.org/nanopub-claims/example-split-shade/entity/soil-moisture-at-30-cm-depth-d3eb6369> .
+  <https://w3id.org/nanopub-claims/example-split-shade/entity/40-shade-canopy-f17704f0> rdfs:label "40% shade canopy"@en .
+  <https://w3id.org/nanopub-claims/example-split-shade/entity/soil-moisture-at-30-cm-depth-d3eb6369> rdfs:label "soil moisture at 30 cm depth"@en .
+  <https://w3id.org/nanopub-claims/example-split-shade/A2-0cd87ee28629/statement> a hycl:AIDA-Sentence .
+  <https://w3id.org/nanopub-claims/example-split-shade/A2-0cd87ee28629/statement> rdfs:label "A shade-canopy effect on soil moisture was not detected at 30 cm depth in the vineyard plots."@en .
+  <https://w3id.org/nanopub-claims/example-split-shade/A2-0cd87ee28629/statement> rdf:subject <https://w3id.org/nanopub-claims/example-split-shade/entity/40-shade-canopy-f17704f0> .
+  <https://w3id.org/nanopub-claims/example-split-shade/A2-0cd87ee28629/statement> rdf:predicate <https://w3id.org/nanopub-claims/predicate/not_associated_with> .
+  <https://w3id.org/nanopub-claims/example-split-shade/A2-0cd87ee28629/statement> rdf:object <https://w3id.org/nanopub-claims/example-split-shade/entity/soil-moisture-at-30-cm-depth-d3eb6369> .
+}
+
+<https://w3id.org/nanopub-claims/example-split-shade/A2-0cd87ee28629/provenance> {
+  <https://w3id.org/nanopub-claims/example-split-shade/A2-0cd87ee28629/assertion> prov:wasDerivedFrom <https://doi.org/10.9999/jsa.2024.0045> .
+  <https://w3id.org/nanopub-claims/example-split-shade/A2-0cd87ee28629/assertion> prov:wasGeneratedBy <https://w3id.org/nanopub-claims/example-split-shade/A2-0cd87ee28629/activity> .
+  <https://w3id.org/nanopub-claims/example-split-shade/A2-0cd87ee28629/activity> a prov:Activity .
+  <https://w3id.org/nanopub-claims/example-split-shade/A2-0cd87ee28629/activity> prov:wasAssociatedWith <https://github.com/yourhoneypomelo-cell/nanopub-claims> .
+  <https://w3id.org/nanopub-claims/example-split-shade/A2-0cd87ee28629/activity> prov:used <urn:sha256:d169ee3f54cf2b1ecc515b7344d6342d01237e5acc4658f0b86feccb7b32f52e> .
+  <https://w3id.org/nanopub-claims/example-split-shade/A2-0cd87ee28629/assertion> npc:evidenceType "direct" .
+  <https://w3id.org/nanopub-claims/example-split-shade/A2-0cd87ee28629/assertion> npc:assertionKind "finding" .
+  <https://w3id.org/nanopub-claims/example-split-shade/A2-0cd87ee28629/evidence-1> a oa:Annotation .
+  <https://w3id.org/nanopub-claims/example-split-shade/A2-0cd87ee28629/evidence-1> oa:hasBody <https://w3id.org/nanopub-claims/example-split-shade/A2-0cd87ee28629/assertion> .
+  <https://w3id.org/nanopub-claims/example-split-shade/A2-0cd87ee28629/evidence-1> oa:motivatedBy oa:describing .
+  <https://w3id.org/nanopub-claims/example-split-shade/A2-0cd87ee28629/evidence-1> oa:hasTarget <https://w3id.org/nanopub-claims/example-split-shade/A2-0cd87ee28629/evidence-1/target> .
+  <https://w3id.org/nanopub-claims/example-split-shade/A2-0cd87ee28629/evidence-1/target> oa:hasSource <https://doi.org/10.9999/jsa.2024.0045> .
+  <https://w3id.org/nanopub-claims/example-split-shade/A2-0cd87ee28629/evidence-1/target> oa:hasSelector <https://w3id.org/nanopub-claims/example-split-shade/A2-0cd87ee28629/evidence-1/quote> .
+  <https://w3id.org/nanopub-claims/example-split-shade/A2-0cd87ee28629/evidence-1/target> oa:hasSelector <https://w3id.org/nanopub-claims/example-split-shade/A2-0cd87ee28629/evidence-1/page> .
+  <https://w3id.org/nanopub-claims/example-split-shade/A2-0cd87ee28629/evidence-1/quote> a oa:TextQuoteSelector .
+  <https://w3id.org/nanopub-claims/example-split-shade/A2-0cd87ee28629/evidence-1/quote> oa:exact "The effect was not detected at 30 cm depth"@en .
+  <https://w3id.org/nanopub-claims/example-split-shade/A2-0cd87ee28629/evidence-1/quote> oa:prefix "oisture than open plots at 10 cm depth."@en .
+  <https://w3id.org/nanopub-claims/example-split-shade/A2-0cd87ee28629/evidence-1/quote> oa:suffix ". Shading may therefore reduce irrigatio"@en .
+  <https://w3id.org/nanopub-claims/example-split-shade/A2-0cd87ee28629/evidence-1/page> a oa:FragmentSelector .
+  <https://w3id.org/nanopub-claims/example-split-shade/A2-0cd87ee28629/evidence-1/page> dct:conformsTo <http://tools.ietf.org/rfc/rfc3778> .
+  <https://w3id.org/nanopub-claims/example-split-shade/A2-0cd87ee28629/evidence-1/page> rdf:value "page=1" .
+  <https://w3id.org/nanopub-claims/example-split-shade/A2-0cd87ee28629/evidence-1> npc:paragraphId "S1:p1.6" .
+  <https://w3id.org/nanopub-claims/example-split-shade/A2-0cd87ee28629/evidence-1> npc:page "1"^^<http://www.w3.org/2001/XMLSchema#integer> .
+  <https://w3id.org/nanopub-claims/example-split-shade/A2-0cd87ee28629/evidence-1> npc:matchType "exact" .
+  <https://w3id.org/nanopub-claims/example-split-shade/A2-0cd87ee28629/evidence-1> npc:section "Abstract"@en .
+  <https://doi.org/10.9999/jsa.2024.0045> a fabio:JournalArticle .
+  <https://doi.org/10.9999/jsa.2024.0045> dct:title "Effects of a Shade Canopy on Soil Moisture in Experimental Vineyard Plots"@en .
+  <https://doi.org/10.9999/jsa.2024.0045> dct:creator "Ana Ribeiro"@en .
+  <https://doi.org/10.9999/jsa.2024.0045> dct:creator "Tomas Lindqvist"@en .
+  <https://doi.org/10.9999/jsa.2024.0045> dct:creator "Mei Chen"@en .
+  <https://doi.org/10.9999/jsa.2024.0045> dct:issued "2024"^^<http://www.w3.org/2001/XMLSchema#gYear> .
+  <https://doi.org/10.9999/jsa.2024.0045> bibo:doi "10.9999/jsa.2024.0045" .
+  <https://doi.org/10.9999/jsa.2024.0045> dct:isPartOf "Journal of Synthetic Agronomy 12(3): 45-52"@en .
+  <https://doi.org/10.9999/jsa.2024.0045> schema:version "published journal article (version of record); no revision number printed" .
+  <https://doi.org/10.9999/jsa.2024.0045> npc:fileSha256 "d169ee3f54cf2b1ecc515b7344d6342d01237e5acc4658f0b86feccb7b32f52e" .
+}
+
+<https://w3id.org/nanopub-claims/example-split-shade/A2-0cd87ee28629/pubinfo> {
+  <https://w3id.org/nanopub-claims/example-split-shade/A2-0cd87ee28629> dct:created "2026-12-02T14:14:21+00:00"^^<http://www.w3.org/2001/XMLSchema#dateTime> .
+  <https://w3id.org/nanopub-claims/example-split-shade/A2-0cd87ee28629> dct:creator <https://github.com/yourhoneypomelo-cell/nanopub-claims> .
+  <https://w3id.org/nanopub-claims/example-split-shade/A2-0cd87ee28629> dct:license <https://creativecommons.org/licenses/by/4.0/> .
+  <https://w3id.org/nanopub-claims/example-split-shade/A2-0cd87ee28629> rdfs:label "A shade-canopy effect on soil moisture was not detected at 30 cm depth in the vineyard plots."@en .
+  <https://w3id.org/nanopub-claims/example-split-shade/A2-0cd87ee28629> npx:introduces <https://w3id.org/nanopub-claims/example-split-shade/A2-0cd87ee28629/statement> .
+  <https://w3id.org/nanopub-claims/example-split-shade/A2-0cd87ee28629> npx:hasNanopubType hycl:AIDA-Sentence .
+  <https://w3id.org/nanopub-claims/example-split-shade/A2-0cd87ee28629> npc:confidence "0.95"^^<http://www.w3.org/2001/XMLSchema#decimal> .
+  <https://w3id.org/nanopub-claims/example-split-shade/A2-0cd87ee28629> npc:confidenceBasis "verbatim quote located on PDF p.1 (Abstract); directly stated; all 1 number(s) present in the quote" .
+  <https://w3id.org/nanopub-claims/example-split-shade/A2-0cd87ee28629> npc:caseId "EXAMPLE-split-shade" .
+  <https://w3id.org/nanopub-claims/example-split-shade/A2-0cd87ee28629> npc:localId "A2" .
+  <https://w3id.org/nanopub-claims/example-split-shade/A2-0cd87ee28629> rdfs:comment "Generated by the nanopub-claims Skill from the quoted source; not yet reviewed or published to a nanopublication server." .
+}
+
+<https://w3id.org/nanopub-claims/example-split-shade/A3-0b23972938de/Head> {
+  <https://w3id.org/nanopub-claims/example-split-shade/A3-0b23972938de> a np:Nanopublication .
+  <https://w3id.org/nanopub-claims/example-split-shade/A3-0b23972938de> np:hasAssertion <https://w3id.org/nanopub-claims/example-split-shade/A3-0b23972938de/assertion> .
+  <https://w3id.org/nanopub-claims/example-split-shade/A3-0b23972938de> np:hasProvenance <https://w3id.org/nanopub-claims/example-split-shade/A3-0b23972938de/provenance> .
+  <https://w3id.org/nanopub-claims/example-split-shade/A3-0b23972938de> np:hasPublicationInfo <https://w3id.org/nanopub-claims/example-split-shade/A3-0b23972938de/pubinfo> .
+}
+
+<https://w3id.org/nanopub-claims/example-split-shade/A3-0b23972938de/assertion> {
+  <https://w3id.org/nanopub-claims/example-split-shade/entity/shading-194bdc7d> <http://purl.obolibrary.org/obo/RO_0002212> <https://w3id.org/nanopub-claims/example-split-shade/entity/irrigation-demand-1172bb02> .
+  <https://w3id.org/nanopub-claims/example-split-shade/entity/shading-194bdc7d> rdfs:label "shading"@en .
+  <https://w3id.org/nanopub-claims/example-split-shade/entity/irrigation-demand-1172bb02> rdfs:label "irrigation demand"@en .
+  <https://w3id.org/nanopub-claims/example-split-shade/A3-0b23972938de/statement> a hycl:AIDA-Sentence .
+  <https://w3id.org/nanopub-claims/example-split-shade/A3-0b23972938de/statement> rdfs:label "Shading may reduce vineyard irrigation demand in hot, dry summers."@en .
+  <https://w3id.org/nanopub-claims/example-split-shade/A3-0b23972938de/statement> rdf:subject <https://w3id.org/nanopub-claims/example-split-shade/entity/shading-194bdc7d> .
+  <https://w3id.org/nanopub-claims/example-split-shade/A3-0b23972938de/statement> rdf:predicate <http://purl.obolibrary.org/obo/RO_0002212> .
+  <https://w3id.org/nanopub-claims/example-split-shade/A3-0b23972938de/statement> rdf:object <https://w3id.org/nanopub-claims/example-split-shade/entity/irrigation-demand-1172bb02> .
+  <https://w3id.org/nanopub-claims/example-split-shade/A3-0b23972938de/statement> npc:qualifier "condition: hot, dry summers"@en .
+}
+
+<https://w3id.org/nanopub-claims/example-split-shade/A3-0b23972938de/provenance> {
+  <https://w3id.org/nanopub-claims/example-split-shade/A3-0b23972938de/assertion> prov:wasDerivedFrom <https://doi.org/10.9999/jsa.2024.0045> .
+  <https://w3id.org/nanopub-claims/example-split-shade/A3-0b23972938de/assertion> prov:wasGeneratedBy <https://w3id.org/nanopub-claims/example-split-shade/A3-0b23972938de/activity> .
+  <https://w3id.org/nanopub-claims/example-split-shade/A3-0b23972938de/activity> a prov:Activity .
+  <https://w3id.org/nanopub-claims/example-split-shade/A3-0b23972938de/activity> prov:wasAssociatedWith <https://github.com/yourhoneypomelo-cell/nanopub-claims> .
+  <https://w3id.org/nanopub-claims/example-split-shade/A3-0b23972938de/activity> prov:used <urn:sha256:d169ee3f54cf2b1ecc515b7344d6342d01237e5acc4658f0b86feccb7b32f52e> .
+  <https://w3id.org/nanopub-claims/example-split-shade/A3-0b23972938de/assertion> npc:evidenceType "inference" .
+  <https://w3id.org/nanopub-claims/example-split-shade/A3-0b23972938de/assertion> npc:assertionKind "interpretation" .
+  <https://w3id.org/nanopub-claims/example-split-shade/A3-0b23972938de/evidence-1> a oa:Annotation .
+  <https://w3id.org/nanopub-claims/example-split-shade/A3-0b23972938de/evidence-1> oa:hasBody <https://w3id.org/nanopub-claims/example-split-shade/A3-0b23972938de/assertion> .
+  <https://w3id.org/nanopub-claims/example-split-shade/A3-0b23972938de/evidence-1> oa:motivatedBy oa:describing .
+  <https://w3id.org/nanopub-claims/example-split-shade/A3-0b23972938de/evidence-1> oa:hasTarget <https://w3id.org/nanopub-claims/example-split-shade/A3-0b23972938de/evidence-1/target> .
+  <https://w3id.org/nanopub-claims/example-split-shade/A3-0b23972938de/evidence-1/target> oa:hasSource <https://doi.org/10.9999/jsa.2024.0045> .
+  <https://w3id.org/nanopub-claims/example-split-shade/A3-0b23972938de/evidence-1/target> oa:hasSelector <https://w3id.org/nanopub-claims/example-split-shade/A3-0b23972938de/evidence-1/quote> .
+  <https://w3id.org/nanopub-claims/example-split-shade/A3-0b23972938de/evidence-1/target> oa:hasSelector <https://w3id.org/nanopub-claims/example-split-shade/A3-0b23972938de/evidence-1/page> .
+  <https://w3id.org/nanopub-claims/example-split-shade/A3-0b23972938de/evidence-1/quote> a oa:TextQuoteSelector .
+  <https://w3id.org/nanopub-claims/example-split-shade/A3-0b23972938de/evidence-1/quote> oa:exact "Shading may therefore reduce irrigation demand in hot, dry summers"@en .
+  <https://w3id.org/nanopub-claims/example-split-shade/A3-0b23972938de/evidence-1/quote> oa:prefix "effect was not detected at 30 cm depth."@en .
+  <https://w3id.org/nanopub-claims/example-split-shade/A3-0b23972938de/evidence-1/quote> oa:suffix "."@en .
+  <https://w3id.org/nanopub-claims/example-split-shade/A3-0b23972938de/evidence-1/page> a oa:FragmentSelector .
+  <https://w3id.org/nanopub-claims/example-split-shade/A3-0b23972938de/evidence-1/page> dct:conformsTo <http://tools.ietf.org/rfc/rfc3778> .
+  <https://w3id.org/nanopub-claims/example-split-shade/A3-0b23972938de/evidence-1/page> rdf:value "page=1" .
+  <https://w3id.org/nanopub-claims/example-split-shade/A3-0b23972938de/evidence-1> npc:paragraphId "S1:p1.6" .
+  <https://w3id.org/nanopub-claims/example-split-shade/A3-0b23972938de/evidence-1> npc:page "1"^^<http://www.w3.org/2001/XMLSchema#integer> .
+  <https://w3id.org/nanopub-claims/example-split-shade/A3-0b23972938de/evidence-1> npc:matchType "exact" .
+  <https://w3id.org/nanopub-claims/example-split-shade/A3-0b23972938de/evidence-1> npc:section "Abstract"@en .
+  <https://doi.org/10.9999/jsa.2024.0045> a fabio:JournalArticle .
+  <https://doi.org/10.9999/jsa.2024.0045> dct:title "Effects of a Shade Canopy on Soil Moisture in Experimental Vineyard Plots"@en .
+  <https://doi.org/10.9999/jsa.2024.0045> dct:creator "Ana Ribeiro"@en .
+  <https://doi.org/10.9999/jsa.2024.0045> dct:creator "Tomas Lindqvist"@en .
+  <https://doi.org/10.9999/jsa.2024.0045> dct:creator "Mei Chen"@en .
+  <https://doi.org/10.9999/jsa.2024.0045> dct:issued "2024"^^<http://www.w3.org/2001/XMLSchema#gYear> .
+  <https://doi.org/10.9999/jsa.2024.0045> bibo:doi "10.9999/jsa.2024.0045" .
+  <https://doi.org/10.9999/jsa.2024.0045> dct:isPartOf "Journal of Synthetic Agronomy 12(3): 45-52"@en .
+  <https://doi.org/10.9999/jsa.2024.0045> schema:version "published journal article (version of record); no revision number printed" .
+  <https://doi.org/10.9999/jsa.2024.0045> npc:fileSha256 "d169ee3f54cf2b1ecc515b7344d6342d01237e5acc4658f0b86feccb7b32f52e" .
+}
+
+<https://w3id.org/nanopub-claims/example-split-shade/A3-0b23972938de/pubinfo> {
+  <https://w3id.org/nanopub-claims/example-split-shade/A3-0b23972938de> dct:created "2026-12-02T14:14:21+00:00"^^<http://www.w3.org/2001/XMLSchema#dateTime> .
+  <https://w3id.org/nanopub-claims/example-split-shade/A3-0b23972938de> dct:creator <https://github.com/yourhoneypomelo-cell/nanopub-claims> .
+  <https://w3id.org/nanopub-claims/example-split-shade/A3-0b23972938de> dct:license <https://creativecommons.org/licenses/by/4.0/> .
+  <https://w3id.org/nanopub-claims/example-split-shade/A3-0b23972938de> rdfs:label "Shading may reduce vineyard irrigation demand in hot, dry summers."@en .
+  <https://w3id.org/nanopub-claims/example-split-shade/A3-0b23972938de> npx:introduces <https://w3id.org/nanopub-claims/example-split-shade/A3-0b23972938de/statement> .
+  <https://w3id.org/nanopub-claims/example-split-shade/A3-0b23972938de> npx:hasNanopubType hycl:AIDA-Sentence .
+  <https://w3id.org/nanopub-claims/example-split-shade/A3-0b23972938de> npc:confidence "0.6"^^<http://www.w3.org/2001/XMLSchema#decimal> .
+  <https://w3id.org/nanopub-claims/example-split-shade/A3-0b23972938de> npc:confidenceBasis "verbatim quote located on PDF p.1 (Abstract); inferred, not stated verbatim; source is hedged" .
+  <https://w3id.org/nanopub-claims/example-split-shade/A3-0b23972938de> npc:caseId "EXAMPLE-split-shade" .
+  <https://w3id.org/nanopub-claims/example-split-shade/A3-0b23972938de> npc:localId "A3" .
+  <https://w3id.org/nanopub-claims/example-split-shade/A3-0b23972938de> rdfs:comment "Generated by the nanopub-claims Skill from the quoted source; not yet reviewed or published to a nanopublication server." .
+}
+
+<https://w3id.org/nanopub-claims/example-split-shade/A4-f2d131afb5a5/Head> {
+  <https://w3id.org/nanopub-claims/example-split-shade/A4-f2d131afb5a5> a np:Nanopublication .
+  <https://w3id.org/nanopub-claims/example-split-shade/A4-f2d131afb5a5> np:hasAssertion <https://w3id.org/nanopub-claims/example-split-shade/A4-f2d131afb5a5/assertion> .
+  <https://w3id.org/nanopub-claims/example-split-shade/A4-f2d131afb5a5> np:hasProvenance <https://w3id.org/nanopub-claims/example-split-shade/A4-f2d131afb5a5/provenance> .
+  <https://w3id.org/nanopub-claims/example-split-shade/A4-f2d131afb5a5> np:hasPublicationInfo <https://w3id.org/nanopub-claims/example-split-shade/A4-f2d131afb5a5/pubinfo> .
+}
+
+<https://w3id.org/nanopub-claims/example-split-shade/A4-f2d131afb5a5/assertion> {
+  <https://w3id.org/nanopub-claims/example-split-shade/entity/shaded-plots-d963e98f> <http://semanticscience.org/resource/SIO_000216> <https://w3id.org/nanopub-claims/example-split-shade/entity/mean-volumetric-soil-moisture-of-21-9-at-054f82b2> .
+  <https://w3id.org/nanopub-claims/example-split-shade/entity/shaded-plots-d963e98f> rdfs:label "shaded plots"@en .
+  <https://w3id.org/nanopub-claims/example-split-shade/entity/mean-volumetric-soil-moisture-of-21-9-at-054f82b2> rdfs:label "mean volumetric soil moisture of 21.9% at 10 cm"@en .
+  <https://w3id.org/nanopub-claims/example-split-shade/A4-f2d131afb5a5/statement> a hycl:AIDA-Sentence .
+  <https://w3id.org/nanopub-claims/example-split-shade/A4-f2d131afb5a5/statement> rdfs:label "Mean volumetric soil moisture at 10 cm depth was 21.9% in shaded plots."@en .
+  <https://w3id.org/nanopub-claims/example-split-shade/A4-f2d131afb5a5/statement> rdf:subject <https://w3id.org/nanopub-claims/example-split-shade/entity/shaded-plots-d963e98f> .
+  <https://w3id.org/nanopub-claims/example-split-shade/A4-f2d131afb5a5/statement> rdf:predicate <http://semanticscience.org/resource/SIO_000216> .
+  <https://w3id.org/nanopub-claims/example-split-shade/A4-f2d131afb5a5/statement> rdf:object <https://w3id.org/nanopub-claims/example-split-shade/entity/mean-volumetric-soil-moisture-of-21-9-at-054f82b2> .
+}
+
+<https://w3id.org/nanopub-claims/example-split-shade/A4-f2d131afb5a5/provenance> {
+  <https://w3id.org/nanopub-claims/example-split-shade/A4-f2d131afb5a5/assertion> prov:wasDerivedFrom <https://doi.org/10.9999/jsa.2024.0045> .
+  <https://w3id.org/nanopub-claims/example-split-shade/A4-f2d131afb5a5/assertion> prov:wasGeneratedBy <https://w3id.org/nanopub-claims/example-split-shade/A4-f2d131afb5a5/activity> .
+  <https://w3id.org/nanopub-claims/example-split-shade/A4-f2d131afb5a5/activity> a prov:Activity .
+  <https://w3id.org/nanopub-claims/example-split-shade/A4-f2d131afb5a5/activity> prov:wasAssociatedWith <https://github.com/yourhoneypomelo-cell/nanopub-claims> .
+  <https://w3id.org/nanopub-claims/example-split-shade/A4-f2d131afb5a5/activity> prov:used <urn:sha256:d169ee3f54cf2b1ecc515b7344d6342d01237e5acc4658f0b86feccb7b32f52e> .
+  <https://w3id.org/nanopub-claims/example-split-shade/A4-f2d131afb5a5/assertion> npc:evidenceType "direct" .
+  <https://w3id.org/nanopub-claims/example-split-shade/A4-f2d131afb5a5/assertion> npc:assertionKind "finding" .
+  <https://w3id.org/nanopub-claims/example-split-shade/A4-f2d131afb5a5/evidence-1> a oa:Annotation .
+  <https://w3id.org/nanopub-claims/example-split-shade/A4-f2d131afb5a5/evidence-1> oa:hasBody <https://w3id.org/nanopub-claims/example-split-shade/A4-f2d131afb5a5/assertion> .
+  <https://w3id.org/nanopub-claims/example-split-shade/A4-f2d131afb5a5/evidence-1> oa:motivatedBy oa:describing .
+  <https://w3id.org/nanopub-claims/example-split-shade/A4-f2d131afb5a5/evidence-1> oa:hasTarget <https://w3id.org/nanopub-claims/example-split-shade/A4-f2d131afb5a5/evidence-1/target> .
+  <https://w3id.org/nanopub-claims/example-split-shade/A4-f2d131afb5a5/evidence-1/target> oa:hasSource <https://doi.org/10.9999/jsa.2024.0045> .
+  <https://w3id.org/nanopub-claims/example-split-shade/A4-f2d131afb5a5/evidence-1/target> oa:hasSelector <https://w3id.org/nanopub-claims/example-split-shade/A4-f2d131afb5a5/evidence-1/quote> .
+  <https://w3id.org/nanopub-claims/example-split-shade/A4-f2d131afb5a5/evidence-1/target> oa:hasSelector <https://w3id.org/nanopub-claims/example-split-shade/A4-f2d131afb5a5/evidence-1/page> .
+  <https://w3id.org/nanopub-claims/example-split-shade/A4-f2d131afb5a5/evidence-1/quote> a oa:TextQuoteSelector .
+  <https://w3id.org/nanopub-claims/example-split-shade/A4-f2d131afb5a5/evidence-1/quote> oa:exact "Mean volumetric soil moisture at 10 cm was 21.9% in shaded plots"@en .
+  <https://w3id.org/nanopub-claims/example-split-shade/A4-f2d131afb5a5/evidence-1/quote> oa:suffix "and 18.5% in open plots (p = 0.004), a"@en .
+  <https://w3id.org/nanopub-claims/example-split-shade/A4-f2d131afb5a5/evidence-1/page> a oa:FragmentSelector .
+  <https://w3id.org/nanopub-claims/example-split-shade/A4-f2d131afb5a5/evidence-1/page> dct:conformsTo <http://tools.ietf.org/rfc/rfc3778> .
+  <https://w3id.org/nanopub-claims/example-split-shade/A4-f2d131afb5a5/evidence-1/page> rdf:value "page=1" .
+  <https://w3id.org/nanopub-claims/example-split-shade/A4-f2d131afb5a5/evidence-1> npc:paragraphId "S1:p1.12" .
+  <https://w3id.org/nanopub-claims/example-split-shade/A4-f2d131afb5a5/evidence-1> npc:page "1"^^<http://www.w3.org/2001/XMLSchema#integer> .
+  <https://w3id.org/nanopub-claims/example-split-shade/A4-f2d131afb5a5/evidence-1> npc:matchType "exact" .
+  <https://w3id.org/nanopub-claims/example-split-shade/A4-f2d131afb5a5/evidence-1> npc:section "3. Results"@en .
+  <https://doi.org/10.9999/jsa.2024.0045> a fabio:JournalArticle .
+  <https://doi.org/10.9999/jsa.2024.0045> dct:title "Effects of a Shade Canopy on Soil Moisture in Experimental Vineyard Plots"@en .
+  <https://doi.org/10.9999/jsa.2024.0045> dct:creator "Ana Ribeiro"@en .
+  <https://doi.org/10.9999/jsa.2024.0045> dct:creator "Tomas Lindqvist"@en .
+  <https://doi.org/10.9999/jsa.2024.0045> dct:creator "Mei Chen"@en .
+  <https://doi.org/10.9999/jsa.2024.0045> dct:issued "2024"^^<http://www.w3.org/2001/XMLSchema#gYear> .
+  <https://doi.org/10.9999/jsa.2024.0045> bibo:doi "10.9999/jsa.2024.0045" .
+  <https://doi.org/10.9999/jsa.2024.0045> dct:isPartOf "Journal of Synthetic Agronomy 12(3): 45-52"@en .
+  <https://doi.org/10.9999/jsa.2024.0045> schema:version "published journal article (version of record); no revision number printed" .
+  <https://doi.org/10.9999/jsa.2024.0045> npc:fileSha256 "d169ee3f54cf2b1ecc515b7344d6342d01237e5acc4658f0b86feccb7b32f52e" .
+}
+
+<https://w3id.org/nanopub-claims/example-split-shade/A4-f2d131afb5a5/pubinfo> {
+  <https://w3id.org/nanopub-claims/example-split-shade/A4-f2d131afb5a5> dct:created "2026-12-02T14:14:21+00:00"^^<http://www.w3.org/2001/XMLSchema#dateTime> .
+  <https://w3id.org/nanopub-claims/example-split-shade/A4-f2d131afb5a5> dct:creator <https://github.com/yourhoneypomelo-cell/nanopub-claims> .
+  <https://w3id.org/nanopub-claims/example-split-shade/A4-f2d131afb5a5> dct:license <https://creativecommons.org/licenses/by/4.0/> .
+  <https://w3id.org/nanopub-claims/example-split-shade/A4-f2d131afb5a5> rdfs:label "Mean volumetric soil moisture at 10 cm depth was 21.9% in shaded plots."@en .
+  <https://w3id.org/nanopub-claims/example-split-shade/A4-f2d131afb5a5> npx:introduces <https://w3id.org/nanopub-claims/example-split-shade/A4-f2d131afb5a5/statement> .
+  <https://w3id.org/nanopub-claims/example-split-shade/A4-f2d131afb5a5> npx:hasNanopubType hycl:AIDA-Sentence .
+  <https://w3id.org/nanopub-claims/example-split-shade/A4-f2d131afb5a5> npc:confidence "0.95"^^<http://www.w3.org/2001/XMLSchema#decimal> .
+  <https://w3id.org/nanopub-claims/example-split-shade/A4-f2d131afb5a5> npc:confidenceBasis "verbatim quote located on PDF p.1 (3. Results); directly stated; all 2 number(s) present in the quote" .
+  <https://w3id.org/nanopub-claims/example-split-shade/A4-f2d131afb5a5> npc:caseId "EXAMPLE-split-shade" .
+  <https://w3id.org/nanopub-claims/example-split-shade/A4-f2d131afb5a5> npc:localId "A4" .
+  <https://w3id.org/nanopub-claims/example-split-shade/A4-f2d131afb5a5> rdfs:comment "Generated by the nanopub-claims Skill from the quoted source; not yet reviewed or published to a nanopublication server." .
+}
+
+<https://w3id.org/nanopub-claims/example-split-shade/A5-6b244b7dab22/Head> {
+  <https://w3id.org/nanopub-claims/example-split-shade/A5-6b244b7dab22> a np:Nanopublication .
+  <https://w3id.org/nanopub-claims/example-split-shade/A5-6b244b7dab22> np:hasAssertion <https://w3id.org/nanopub-claims/example-split-shade/A5-6b244b7dab22/assertion> .
+  <https://w3id.org/nanopub-claims/example-split-shade/A5-6b244b7dab22> np:hasProvenance <https://w3id.org/nanopub-claims/example-split-shade/A5-6b244b7dab22/provenance> .
+  <https://w3id.org/nanopub-claims/example-split-shade/A5-6b244b7dab22> np:hasPublicationInfo <https://w3id.org/nanopub-claims/example-split-shade/A5-6b244b7dab22/pubinfo> .
+}
+
+<https://w3id.org/nanopub-claims/example-split-shade/A5-6b244b7dab22/assertion> {
+  <https://w3id.org/nanopub-claims/example-split-shade/entity/open-plots-fd00d685> <http://semanticscience.org/resource/SIO_000216> <https://w3id.org/nanopub-claims/example-split-shade/entity/mean-volumetric-soil-moisture-of-18-5-at-2bf4ccf5> .
+  <https://w3id.org/nanopub-claims/example-split-shade/entity/open-plots-fd00d685> rdfs:label "open plots"@en .
+  <https://w3id.org/nanopub-claims/example-split-shade/entity/mean-volumetric-soil-moisture-of-18-5-at-2bf4ccf5> rdfs:label "mean volumetric soil moisture of 18.5% at 10 cm"@en .
+  <https://w3id.org/nanopub-claims/example-split-shade/A5-6b244b7dab22/statement> a hycl:AIDA-Sentence .
+  <https://w3id.org/nanopub-claims/example-split-shade/A5-6b244b7dab22/statement> rdfs:label "Mean volumetric soil moisture at 10 cm depth was 18.5% in open plots."@en .
+  <https://w3id.org/nanopub-claims/example-split-shade/A5-6b244b7dab22/statement> rdf:subject <https://w3id.org/nanopub-claims/example-split-shade/entity/open-plots-fd00d685> .
+  <https://w3id.org/nanopub-claims/example-split-shade/A5-6b244b7dab22/statement> rdf:predicate <http://semanticscience.org/resource/SIO_000216> .
+  <https://w3id.org/nanopub-claims/example-split-shade/A5-6b244b7dab22/statement> rdf:object <https://w3id.org/nanopub-claims/example-split-shade/entity/mean-volumetric-soil-moisture-of-18-5-at-2bf4ccf5> .
+}
+
+<https://w3id.org/nanopub-claims/example-split-shade/A5-6b244b7dab22/provenance> {
+  <https://w3id.org/nanopub-claims/example-split-shade/A5-6b244b7dab22/assertion> prov:wasDerivedFrom <https://doi.org/10.9999/jsa.2024.0045> .
+  <https://w3id.org/nanopub-claims/example-split-shade/A5-6b244b7dab22/assertion> prov:wasGeneratedBy <https://w3id.org/nanopub-claims/example-split-shade/A5-6b244b7dab22/activity> .
+  <https://w3id.org/nanopub-claims/example-split-shade/A5-6b244b7dab22/activity> a prov:Activity .
+  <https://w3id.org/nanopub-claims/example-split-shade/A5-6b244b7dab22/activity> prov:wasAssociatedWith <https://github.com/yourhoneypomelo-cell/nanopub-claims> .
+  <https://w3id.org/nanopub-claims/example-split-shade/A5-6b244b7dab22/activity> prov:used <urn:sha256:d169ee3f54cf2b1ecc515b7344d6342d01237e5acc4658f0b86feccb7b32f52e> .
+  <https://w3id.org/nanopub-claims/example-split-shade/A5-6b244b7dab22/assertion> npc:evidenceType "direct" .
+  <https://w3id.org/nanopub-claims/example-split-shade/A5-6b244b7dab22/assertion> npc:assertionKind "finding" .
+  <https://w3id.org/nanopub-claims/example-split-shade/A5-6b244b7dab22/evidence-1> a oa:Annotation .
+  <https://w3id.org/nanopub-claims/example-split-shade/A5-6b244b7dab22/evidence-1> oa:hasBody <https://w3id.org/nanopub-claims/example-split-shade/A5-6b244b7dab22/assertion> .
+  <https://w3id.org/nanopub-claims/example-split-shade/A5-6b244b7dab22/evidence-1> oa:motivatedBy oa:describing .
+  <https://w3id.org/nanopub-claims/example-split-shade/A5-6b244b7dab22/evidence-1> oa:hasTarget <https://w3id.org/nanopub-claims/example-split-shade/A5-6b244b7dab22/evidence-1/target> .
+  <https://w3id.org/nanopub-claims/example-split-shade/A5-6b244b7dab22/evidence-1/target> oa:hasSource <https://doi.org/10.9999/jsa.2024.0045> .
+  <https://w3id.org/nanopub-claims/example-split-shade/A5-6b244b7dab22/evidence-1/target> oa:hasSelector <https://w3id.org/nanopub-claims/example-split-shade/A5-6b244b7dab22/evidence-1/quote> .
+  <https://w3id.org/nanopub-claims/example-split-shade/A5-6b244b7dab22/evidence-1/target> oa:hasSelector <https://w3id.org/nanopub-claims/example-split-shade/A5-6b244b7dab22/evidence-1/page> .
+  <https://w3id.org/nanopub-claims/example-split-shade/A5-6b244b7dab22/evidence-1/quote> a oa:TextQuoteSelector .
+  <https://w3id.org/nanopub-claims/example-split-shade/A5-6b244b7dab22/evidence-1/quote> oa:exact "and 18.5% in open plots"@en .
+  <https://w3id.org/nanopub-claims/example-split-shade/A5-6b244b7dab22/evidence-1/quote> oa:prefix "ture at 10 cm was 21.9% in shaded plots"@en .
+  <https://w3id.org/nanopub-claims/example-split-shade/A5-6b244b7dab22/evidence-1/quote> oa:suffix "(p = 0.004), a relative difference of 1"@en .
+  <https://w3id.org/nanopub-claims/example-split-shade/A5-6b244b7dab22/evidence-1/page> a oa:FragmentSelector .
+  <https://w3id.org/nanopub-claims/example-split-shade/A5-6b244b7dab22/evidence-1/page> dct:conformsTo <http://tools.ietf.org/rfc/rfc3778> .
+  <https://w3id.org/nanopub-claims/example-split-shade/A5-6b244b7dab22/evidence-1/page> rdf:value "page=1" .
+  <https://w3id.org/nanopub-claims/example-split-shade/A5-6b244b7dab22/evidence-1> npc:paragraphId "S1:p1.12" .
+  <https://w3id.org/nanopub-claims/example-split-shade/A5-6b244b7dab22/evidence-1> npc:page "1"^^<http://www.w3.org/2001/XMLSchema#integer> .
+  <https://w3id.org/nanopub-claims/example-split-shade/A5-6b244b7dab22/evidence-1> npc:matchType "exact" .
+  <https://w3id.org/nanopub-claims/example-split-shade/A5-6b244b7dab22/evidence-1> npc:section "3. Results"@en .
+  <https://w3id.org/nanopub-claims/example-split-shade/A5-6b244b7dab22/evidence-2> a oa:Annotation .
+  <https://w3id.org/nanopub-claims/example-split-shade/A5-6b244b7dab22/evidence-2> oa:hasBody <https://w3id.org/nanopub-claims/example-split-shade/A5-6b244b7dab22/assertion> .
+  <https://w3id.org/nanopub-claims/example-split-shade/A5-6b244b7dab22/evidence-2> oa:motivatedBy oa:describing .
+  <https://w3id.org/nanopub-claims/example-split-shade/A5-6b244b7dab22/evidence-2> oa:hasTarget <https://w3id.org/nanopub-claims/example-split-shade/A5-6b244b7dab22/evidence-2/target> .
+  <https://w3id.org/nanopub-claims/example-split-shade/A5-6b244b7dab22/evidence-2/target> oa:hasSource <https://doi.org/10.9999/jsa.2024.0045> .
+  <https://w3id.org/nanopub-claims/example-split-shade/A5-6b244b7dab22/evidence-2/target> oa:hasSelector <https://w3id.org/nanopub-claims/example-split-shade/A5-6b244b7dab22/evidence-2/quote> .
+  <https://w3id.org/nanopub-claims/example-split-shade/A5-6b244b7dab22/evidence-2/target> oa:hasSelector <https://w3id.org/nanopub-claims/example-split-shade/A5-6b244b7dab22/evidence-2/page> .
+  <https://w3id.org/nanopub-claims/example-split-shade/A5-6b244b7dab22/evidence-2/quote> a oa:TextQuoteSelector .
+  <https://w3id.org/nanopub-claims/example-split-shade/A5-6b244b7dab22/evidence-2/quote> oa:exact "Mean volumetric soil moisture at 10 cm was 21.9% in shaded plots and 18.5% in open plots (p = 0.004), a relative difference of 18.4"@en .
+  <https://w3id.org/nanopub-claims/example-split-shade/A5-6b244b7dab22/evidence-2/quote> oa:suffix "%. At 30 cm depth the difference between"@en .
+  <https://w3id.org/nanopub-claims/example-split-shade/A5-6b244b7dab22/evidence-2/page> a oa:FragmentSelector .
+  <https://w3id.org/nanopub-claims/example-split-shade/A5-6b244b7dab22/evidence-2/page> dct:conformsTo <http://tools.ietf.org/rfc/rfc3778> .
+  <https://w3id.org/nanopub-claims/example-split-shade/A5-6b244b7dab22/evidence-2/page> rdf:value "page=1" .
+  <https://w3id.org/nanopub-claims/example-split-shade/A5-6b244b7dab22/evidence-2> npc:paragraphId "S1:p1.12" .
+  <https://w3id.org/nanopub-claims/example-split-shade/A5-6b244b7dab22/evidence-2> npc:page "1"^^<http://www.w3.org/2001/XMLSchema#integer> .
+  <https://w3id.org/nanopub-claims/example-split-shade/A5-6b244b7dab22/evidence-2> npc:matchType "exact" .
+  <https://w3id.org/nanopub-claims/example-split-shade/A5-6b244b7dab22/evidence-2> npc:section "3. Results"@en .
+  <https://doi.org/10.9999/jsa.2024.0045> a fabio:JournalArticle .
+  <https://doi.org/10.9999/jsa.2024.0045> dct:title "Effects of a Shade Canopy on Soil Moisture in Experimental Vineyard Plots"@en .
+  <https://doi.org/10.9999/jsa.2024.0045> dct:creator "Ana Ribeiro"@en .
+  <https://doi.org/10.9999/jsa.2024.0045> dct:creator "Tomas Lindqvist"@en .
+  <https://doi.org/10.9999/jsa.2024.0045> dct:creator "Mei Chen"@en .
+  <https://doi.org/10.9999/jsa.2024.0045> dct:issued "2024"^^<http://www.w3.org/2001/XMLSchema#gYear> .
+  <https://doi.org/10.9999/jsa.2024.0045> bibo:doi "10.9999/jsa.2024.0045" .
+  <https://doi.org/10.9999/jsa.2024.0045> dct:isPartOf "Journal of Synthetic Agronomy 12(3): 45-52"@en .
+  <https://doi.org/10.9999/jsa.2024.0045> schema:version "published journal article (version of record); no revision number printed" .
+  <https://doi.org/10.9999/jsa.2024.0045> npc:fileSha256 "d169ee3f54cf2b1ecc515b7344d6342d01237e5acc4658f0b86feccb7b32f52e" .
+}
+
+<https://w3id.org/nanopub-claims/example-split-shade/A5-6b244b7dab22/pubinfo> {
+  <https://w3id.org/nanopub-claims/example-split-shade/A5-6b244b7dab22> dct:created "2026-12-02T14:14:21+00:00"^^<http://www.w3.org/2001/XMLSchema#dateTime> .
+  <https://w3id.org/nanopub-claims/example-split-shade/A5-6b244b7dab22> dct:creator <https://github.com/yourhoneypomelo-cell/nanopub-claims> .
+  <https://w3id.org/nanopub-claims/example-split-shade/A5-6b244b7dab22> dct:license <https://creativecommons.org/licenses/by/4.0/> .
+  <https://w3id.org/nanopub-claims/example-split-shade/A5-6b244b7dab22> rdfs:label "Mean volumetric soil moisture at 10 cm depth was 18.5% in open plots."@en .
+  <https://w3id.org/nanopub-claims/example-split-shade/A5-6b244b7dab22> npx:introduces <https://w3id.org/nanopub-claims/example-split-shade/A5-6b244b7dab22/statement> .
+  <https://w3id.org/nanopub-claims/example-split-shade/A5-6b244b7dab22> npx:hasNanopubType hycl:AIDA-Sentence .
+  <https://w3id.org/nanopub-claims/example-split-shade/A5-6b244b7dab22> npc:confidence "0.95"^^<http://www.w3.org/2001/XMLSchema#decimal> .
+  <https://w3id.org/nanopub-claims/example-split-shade/A5-6b244b7dab22> npc:confidenceBasis "verbatim quote located on PDF p.1 (3. Results); directly stated; all 2 number(s) present in the quote" .
+  <https://w3id.org/nanopub-claims/example-split-shade/A5-6b244b7dab22> npc:caseId "EXAMPLE-split-shade" .
+  <https://w3id.org/nanopub-claims/example-split-shade/A5-6b244b7dab22> npc:localId "A5" .
+  <https://w3id.org/nanopub-claims/example-split-shade/A5-6b244b7dab22> rdfs:comment "Generated by the nanopub-claims Skill from the quoted source; not yet reviewed or published to a nanopublication server." .
+}
+
+<https://w3id.org/nanopub-claims/example-split-shade/A6-d0b68e09b7b4/Head> {
+  <https://w3id.org/nanopub-claims/example-split-shade/A6-d0b68e09b7b4> a np:Nanopublication .
+  <https://w3id.org/nanopub-claims/example-split-shade/A6-d0b68e09b7b4> np:hasAssertion <https://w3id.org/nanopub-claims/example-split-shade/A6-d0b68e09b7b4/assertion> .
+  <https://w3id.org/nanopub-claims/example-split-shade/A6-d0b68e09b7b4> np:hasProvenance <https://w3id.org/nanopub-claims/example-split-shade/A6-d0b68e09b7b4/provenance> .
+  <https://w3id.org/nanopub-claims/example-split-shade/A6-d0b68e09b7b4> np:hasPublicationInfo <https://w3id.org/nanopub-claims/example-split-shade/A6-d0b68e09b7b4/pubinfo> .
+}
+
+<https://w3id.org/nanopub-claims/example-split-shade/A6-d0b68e09b7b4/assertion> {
+  <https://w3id.org/nanopub-claims/example-split-shade/entity/shaded-vs-open-plots-6077c36d> <http://semanticscience.org/resource/SIO_000317> <https://w3id.org/nanopub-claims/example-split-shade/entity/10-cm-soil-moisture-d3bbece6> .
+  <https://w3id.org/nanopub-claims/example-split-shade/entity/shaded-vs-open-plots-6077c36d> rdfs:label "shaded vs open plots"@en .
+  <https://w3id.org/nanopub-claims/example-split-shade/entity/10-cm-soil-moisture-d3bbece6> rdfs:label "10 cm soil moisture"@en .
+  <https://w3id.org/nanopub-claims/example-split-shade/A6-d0b68e09b7b4/statement> a hycl:AIDA-Sentence .
+  <https://w3id.org/nanopub-claims/example-split-shade/A6-d0b68e09b7b4/statement> rdfs:label "The difference in 10 cm soil moisture between shaded and open plots was statistically significant (p = 0.004)."@en .
+  <https://w3id.org/nanopub-claims/example-split-shade/A6-d0b68e09b7b4/statement> rdf:subject <https://w3id.org/nanopub-claims/example-split-shade/entity/shaded-vs-open-plots-6077c36d> .
+  <https://w3id.org/nanopub-claims/example-split-shade/A6-d0b68e09b7b4/statement> rdf:predicate <http://semanticscience.org/resource/SIO_000317> .
+  <https://w3id.org/nanopub-claims/example-split-shade/A6-d0b68e09b7b4/statement> rdf:object <https://w3id.org/nanopub-claims/example-split-shade/entity/10-cm-soil-moisture-d3bbece6> .
+  <https://w3id.org/nanopub-claims/example-split-shade/A6-d0b68e09b7b4/statement> npc:qualifier "statistic: p = 0.004"@en .
+}
+
+<https://w3id.org/nanopub-claims/example-split-shade/A6-d0b68e09b7b4/provenance> {
+  <https://w3id.org/nanopub-claims/example-split-shade/A6-d0b68e09b7b4/assertion> prov:wasDerivedFrom <https://doi.org/10.9999/jsa.2024.0045> .
+  <https://w3id.org/nanopub-claims/example-split-shade/A6-d0b68e09b7b4/assertion> prov:wasGeneratedBy <https://w3id.org/nanopub-claims/example-split-shade/A6-d0b68e09b7b4/activity> .
+  <https://w3id.org/nanopub-claims/example-split-shade/A6-d0b68e09b7b4/activity> a prov:Activity .
+  <https://w3id.org/nanopub-claims/example-split-shade/A6-d0b68e09b7b4/activity> prov:wasAssociatedWith <https://github.com/yourhoneypomelo-cell/nanopub-claims> .
+  <https://w3id.org/nanopub-claims/example-split-shade/A6-d0b68e09b7b4/activity> prov:used <urn:sha256:d169ee3f54cf2b1ecc515b7344d6342d01237e5acc4658f0b86feccb7b32f52e> .
+  <https://w3id.org/nanopub-claims/example-split-shade/A6-d0b68e09b7b4/assertion> npc:evidenceType "direct" .
+  <https://w3id.org/nanopub-claims/example-split-shade/A6-d0b68e09b7b4/assertion> npc:assertionKind "finding" .
+  <https://w3id.org/nanopub-claims/example-split-shade/A6-d0b68e09b7b4/evidence-1> a oa:Annotation .
+  <https://w3id.org/nanopub-claims/example-split-shade/A6-d0b68e09b7b4/evidence-1> oa:hasBody <https://w3id.org/nanopub-claims/example-split-shade/A6-d0b68e09b7b4/assertion> .
+  <https://w3id.org/nanopub-claims/example-split-shade/A6-d0b68e09b7b4/evidence-1> oa:motivatedBy oa:describing .
+  <https://w3id.org/nanopub-claims/example-split-shade/A6-d0b68e09b7b4/evidence-1> oa:hasTarget <https://w3id.org/nanopub-claims/example-split-shade/A6-d0b68e09b7b4/evidence-1/target> .
+  <https://w3id.org/nanopub-claims/example-split-shade/A6-d0b68e09b7b4/evidence-1/target> oa:hasSource <https://doi.org/10.9999/jsa.2024.0045> .
+  <https://w3id.org/nanopub-claims/example-split-shade/A6-d0b68e09b7b4/evidence-1/target> oa:hasSelector <https://w3id.org/nanopub-claims/example-split-shade/A6-d0b68e09b7b4/evidence-1/quote> .
+  <https://w3id.org/nanopub-claims/example-split-shade/A6-d0b68e09b7b4/evidence-1/target> oa:hasSelector <https://w3id.org/nanopub-claims/example-split-shade/A6-d0b68e09b7b4/evidence-1/page> .
+  <https://w3id.org/nanopub-claims/example-split-shade/A6-d0b68e09b7b4/evidence-1/quote> a oa:TextQuoteSelector .
+  <https://w3id.org/nanopub-claims/example-split-shade/A6-d0b68e09b7b4/evidence-1/quote> oa:exact "21.9% in shaded plots and 18.5% in open plots (p = 0.004)"@en .
+  <https://w3id.org/nanopub-claims/example-split-shade/A6-d0b68e09b7b4/evidence-1/quote> oa:prefix "n volumetric soil moisture at 10 cm was"@en .
+  <https://w3id.org/nanopub-claims/example-split-shade/A6-d0b68e09b7b4/evidence-1/quote> oa:suffix ", a relative difference of 18.4%. At 30"@en .
+  <https://w3id.org/nanopub-claims/example-split-shade/A6-d0b68e09b7b4/evidence-1/page> a oa:FragmentSelector .
+  <https://w3id.org/nanopub-claims/example-split-shade/A6-d0b68e09b7b4/evidence-1/page> dct:conformsTo <http://tools.ietf.org/rfc/rfc3778> .
+  <https://w3id.org/nanopub-claims/example-split-shade/A6-d0b68e09b7b4/evidence-1/page> rdf:value "page=1" .
+  <https://w3id.org/nanopub-claims/example-split-shade/A6-d0b68e09b7b4/evidence-1> npc:paragraphId "S1:p1.12" .
+  <https://w3id.org/nanopub-claims/example-split-shade/A6-d0b68e09b7b4/evidence-1> npc:page "1"^^<http://www.w3.org/2001/XMLSchema#integer> .
+  <https://w3id.org/nanopub-claims/example-split-shade/A6-d0b68e09b7b4/evidence-1> npc:matchType "exact" .
+  <https://w3id.org/nanopub-claims/example-split-shade/A6-d0b68e09b7b4/evidence-1> npc:section "3. Results"@en .
+  <https://w3id.org/nanopub-claims/example-split-shade/A6-d0b68e09b7b4/evidence-2> a oa:Annotation .
+  <https://w3id.org/nanopub-claims/example-split-shade/A6-d0b68e09b7b4/evidence-2> oa:hasBody <https://w3id.org/nanopub-claims/example-split-shade/A6-d0b68e09b7b4/assertion> .
+  <https://w3id.org/nanopub-claims/example-split-shade/A6-d0b68e09b7b4/evidence-2> oa:motivatedBy oa:describing .
+  <https://w3id.org/nanopub-claims/example-split-shade/A6-d0b68e09b7b4/evidence-2> oa:hasTarget <https://w3id.org/nanopub-claims/example-split-shade/A6-d0b68e09b7b4/evidence-2/target> .
+  <https://w3id.org/nanopub-claims/example-split-shade/A6-d0b68e09b7b4/evidence-2/target> oa:hasSource <https://doi.org/10.9999/jsa.2024.0045> .
+  <https://w3id.org/nanopub-claims/example-split-shade/A6-d0b68e09b7b4/evidence-2/target> oa:hasSelector <https://w3id.org/nanopub-claims/example-split-shade/A6-d0b68e09b7b4/evidence-2/quote> .
+  <https://w3id.org/nanopub-claims/example-split-shade/A6-d0b68e09b7b4/evidence-2/target> oa:hasSelector <https://w3id.org/nanopub-claims/example-split-shade/A6-d0b68e09b7b4/evidence-2/page> .
+  <https://w3id.org/nanopub-claims/example-split-shade/A6-d0b68e09b7b4/evidence-2/quote> a oa:TextQuoteSelector .
+  <https://w3id.org/nanopub-claims/example-split-shade/A6-d0b68e09b7b4/evidence-2/quote> oa:exact "Mean volumetric soil moisture at 10 cm was 21.9% in shaded plots and 18.5% in open plots (p = 0.004), a relative difference of 18.4"@en .
+  <https://w3id.org/nanopub-claims/example-split-shade/A6-d0b68e09b7b4/evidence-2/quote> oa:suffix "%. At 30 cm depth the difference between"@en .
+  <https://w3id.org/nanopub-claims/example-split-shade/A6-d0b68e09b7b4/evidence-2/page> a oa:FragmentSelector .
+  <https://w3id.org/nanopub-claims/example-split-shade/A6-d0b68e09b7b4/evidence-2/page> dct:conformsTo <http://tools.ietf.org/rfc/rfc3778> .
+  <https://w3id.org/nanopub-claims/example-split-shade/A6-d0b68e09b7b4/evidence-2/page> rdf:value "page=1" .
+  <https://w3id.org/nanopub-claims/example-split-shade/A6-d0b68e09b7b4/evidence-2> npc:paragraphId "S1:p1.12" .
+  <https://w3id.org/nanopub-claims/example-split-shade/A6-d0b68e09b7b4/evidence-2> npc:page "1"^^<http://www.w3.org/2001/XMLSchema#integer> .
+  <https://w3id.org/nanopub-claims/example-split-shade/A6-d0b68e09b7b4/evidence-2> npc:matchType "exact" .
+  <https://w3id.org/nanopub-claims/example-split-shade/A6-d0b68e09b7b4/evidence-2> npc:section "3. Results"@en .
+  <https://doi.org/10.9999/jsa.2024.0045> a fabio:JournalArticle .
+  <https://doi.org/10.9999/jsa.2024.0045> dct:title "Effects of a Shade Canopy on Soil Moisture in Experimental Vineyard Plots"@en .
+  <https://doi.org/10.9999/jsa.2024.0045> dct:creator "Ana Ribeiro"@en .
+  <https://doi.org/10.9999/jsa.2024.0045> dct:creator "Tomas Lindqvist"@en .
+  <https://doi.org/10.9999/jsa.2024.0045> dct:creator "Mei Chen"@en .
+  <https://doi.org/10.9999/jsa.2024.0045> dct:issued "2024"^^<http://www.w3.org/2001/XMLSchema#gYear> .
+  <https://doi.org/10.9999/jsa.2024.0045> bibo:doi "10.9999/jsa.2024.0045" .
+  <https://doi.org/10.9999/jsa.2024.0045> dct:isPartOf "Journal of Synthetic Agronomy 12(3): 45-52"@en .
+  <https://doi.org/10.9999/jsa.2024.0045> schema:version "published journal article (version of record); no revision number printed" .
+  <https://doi.org/10.9999/jsa.2024.0045> npc:fileSha256 "d169ee3f54cf2b1ecc515b7344d6342d01237e5acc4658f0b86feccb7b32f52e" .
+}
+
+<https://w3id.org/nanopub-claims/example-split-shade/A6-d0b68e09b7b4/pubinfo> {
+  <https://w3id.org/nanopub-claims/example-split-shade/A6-d0b68e09b7b4> dct:created "2026-12-02T14:14:21+00:00"^^<http://www.w3.org/2001/XMLSchema#dateTime> .
+  <https://w3id.org/nanopub-claims/example-split-shade/A6-d0b68e09b7b4> dct:creator <https://github.com/yourhoneypomelo-cell/nanopub-claims> .
+  <https://w3id.org/nanopub-claims/example-split-shade/A6-d0b68e09b7b4> dct:license <https://creativecommons.org/licenses/by/4.0/> .
+  <https://w3id.org/nanopub-claims/example-split-shade/A6-d0b68e09b7b4> rdfs:label "The difference in 10 cm soil moisture between shaded and open plots was statistically significant (p = 0.004)."@en .
+  <https://w3id.org/nanopub-claims/example-split-shade/A6-d0b68e09b7b4> npx:introduces <https://w3id.org/nanopub-claims/example-split-shade/A6-d0b68e09b7b4/statement> .
+  <https://w3id.org/nanopub-claims/example-split-shade/A6-d0b68e09b7b4> npx:hasNanopubType hycl:AIDA-Sentence .
+  <https://w3id.org/nanopub-claims/example-split-shade/A6-d0b68e09b7b4> npc:confidence "0.95"^^<http://www.w3.org/2001/XMLSchema#decimal> .
+  <https://w3id.org/nanopub-claims/example-split-shade/A6-d0b68e09b7b4> npc:confidenceBasis "verbatim quote located on PDF p.1 (3. Results); directly stated; all 2 number(s) present in the quote" .
+  <https://w3id.org/nanopub-claims/example-split-shade/A6-d0b68e09b7b4> npc:caseId "EXAMPLE-split-shade" .
+  <https://w3id.org/nanopub-claims/example-split-shade/A6-d0b68e09b7b4> npc:localId "A6" .
+  <https://w3id.org/nanopub-claims/example-split-shade/A6-d0b68e09b7b4> rdfs:comment "Generated by the nanopub-claims Skill from the quoted source; not yet reviewed or published to a nanopublication server." .
+}
+
+<https://w3id.org/nanopub-claims/example-split-shade/A7-7a1c6190c5d0/Head> {
+  <https://w3id.org/nanopub-claims/example-split-shade/A7-7a1c6190c5d0> a np:Nanopublication .
+  <https://w3id.org/nanopub-claims/example-split-shade/A7-7a1c6190c5d0> np:hasAssertion <https://w3id.org/nanopub-claims/example-split-shade/A7-7a1c6190c5d0/assertion> .
+  <https://w3id.org/nanopub-claims/example-split-shade/A7-7a1c6190c5d0> np:hasProvenance <https://w3id.org/nanopub-claims/example-split-shade/A7-7a1c6190c5d0/provenance> .
+  <https://w3id.org/nanopub-claims/example-split-shade/A7-7a1c6190c5d0> np:hasPublicationInfo <https://w3id.org/nanopub-claims/example-split-shade/A7-7a1c6190c5d0/pubinfo> .
+}
+
+<https://w3id.org/nanopub-claims/example-split-shade/A7-7a1c6190c5d0/assertion> {
+  <https://w3id.org/nanopub-claims/example-split-shade/entity/shade-vs-open-treatment-2cb9177c> <https://w3id.org/nanopub-claims/predicate/not_associated_with> <https://w3id.org/nanopub-claims/example-split-shade/entity/soil-moisture-at-30-cm-f9dd1678> .
+  <https://w3id.org/nanopub-claims/example-split-shade/entity/shade-vs-open-treatment-2cb9177c> rdfs:label "shade vs open treatment"@en .
+  <https://w3id.org/nanopub-claims/example-split-shade/entity/soil-moisture-at-30-cm-f9dd1678> rdfs:label "soil moisture at 30 cm"@en .
+  <https://w3id.org/nanopub-claims/example-split-shade/A7-7a1c6190c5d0/statement> a hycl:AIDA-Sentence .
+  <https://w3id.org/nanopub-claims/example-split-shade/A7-7a1c6190c5d0/statement> rdfs:label "At 30 cm depth, the soil-moisture difference between shade and open treatments was not significant (p = 0.41)."@en .
+  <https://w3id.org/nanopub-claims/example-split-shade/A7-7a1c6190c5d0/statement> rdf:subject <https://w3id.org/nanopub-claims/example-split-shade/entity/shade-vs-open-treatment-2cb9177c> .
+  <https://w3id.org/nanopub-claims/example-split-shade/A7-7a1c6190c5d0/statement> rdf:predicate <https://w3id.org/nanopub-claims/predicate/not_associated_with> .
+  <https://w3id.org/nanopub-claims/example-split-shade/A7-7a1c6190c5d0/statement> rdf:object <https://w3id.org/nanopub-claims/example-split-shade/entity/soil-moisture-at-30-cm-f9dd1678> .
+}
+
+<https://w3id.org/nanopub-claims/example-split-shade/A7-7a1c6190c5d0/provenance> {
+  <https://w3id.org/nanopub-claims/example-split-shade/A7-7a1c6190c5d0/assertion> prov:wasDerivedFrom <https://doi.org/10.9999/jsa.2024.0045> .
+  <https://w3id.org/nanopub-claims/example-split-shade/A7-7a1c6190c5d0/assertion> prov:wasGeneratedBy <https://w3id.org/nanopub-claims/example-split-shade/A7-7a1c6190c5d0/activity> .
+  <https://w3id.org/nanopub-claims/example-split-shade/A7-7a1c6190c5d0/activity> a prov:Activity .
+  <https://w3id.org/nanopub-claims/example-split-shade/A7-7a1c6190c5d0/activity> prov:wasAssociatedWith <https://github.com/yourhoneypomelo-cell/nanopub-claims> .
+  <https://w3id.org/nanopub-claims/example-split-shade/A7-7a1c6190c5d0/activity> prov:used <urn:sha256:d169ee3f54cf2b1ecc515b7344d6342d01237e5acc4658f0b86feccb7b32f52e> .
+  <https://w3id.org/nanopub-claims/example-split-shade/A7-7a1c6190c5d0/assertion> npc:evidenceType "direct" .
+  <https://w3id.org/nanopub-claims/example-split-shade/A7-7a1c6190c5d0/assertion> npc:assertionKind "finding" .
+  <https://w3id.org/nanopub-claims/example-split-shade/A7-7a1c6190c5d0/evidence-1> a oa:Annotation .
+  <https://w3id.org/nanopub-claims/example-split-shade/A7-7a1c6190c5d0/evidence-1> oa:hasBody <https://w3id.org/nanopub-claims/example-split-shade/A7-7a1c6190c5d0/assertion> .
+  <https://w3id.org/nanopub-claims/example-split-shade/A7-7a1c6190c5d0/evidence-1> oa:motivatedBy oa:describing .
+  <https://w3id.org/nanopub-claims/example-split-shade/A7-7a1c6190c5d0/evidence-1> oa:hasTarget <https://w3id.org/nanopub-claims/example-split-shade/A7-7a1c6190c5d0/evidence-1/target> .
+  <https://w3id.org/nanopub-claims/example-split-shade/A7-7a1c6190c5d0/evidence-1/target> oa:hasSource <https://doi.org/10.9999/jsa.2024.0045> .
+  <https://w3id.org/nanopub-claims/example-split-shade/A7-7a1c6190c5d0/evidence-1/target> oa:hasSelector <https://w3id.org/nanopub-claims/example-split-shade/A7-7a1c6190c5d0/evidence-1/quote> .
+  <https://w3id.org/nanopub-claims/example-split-shade/A7-7a1c6190c5d0/evidence-1/target> oa:hasSelector <https://w3id.org/nanopub-claims/example-split-shade/A7-7a1c6190c5d0/evidence-1/page> .
+  <https://w3id.org/nanopub-claims/example-split-shade/A7-7a1c6190c5d0/evidence-1/quote> a oa:TextQuoteSelector .
+  <https://w3id.org/nanopub-claims/example-split-shade/A7-7a1c6190c5d0/evidence-1/quote> oa:exact "At 30 cm depth the difference between treatments was not significant (p = 0.41)"@en .
+  <https://w3id.org/nanopub-claims/example-split-shade/A7-7a1c6190c5d0/evidence-1/quote> oa:prefix "0.004), a relative difference of 18.4%."@en .
+  <https://w3id.org/nanopub-claims/example-split-shade/A7-7a1c6190c5d0/evidence-1/quote> oa:suffix ". Grape yield did not differ between sha"@en .
+  <https://w3id.org/nanopub-claims/example-split-shade/A7-7a1c6190c5d0/evidence-1/page> a oa:FragmentSelector .
+  <https://w3id.org/nanopub-claims/example-split-shade/A7-7a1c6190c5d0/evidence-1/page> dct:conformsTo <http://tools.ietf.org/rfc/rfc3778> .
+  <https://w3id.org/nanopub-claims/example-split-shade/A7-7a1c6190c5d0/evidence-1/page> rdf:value "page=1" .
+  <https://w3id.org/nanopub-claims/example-split-shade/A7-7a1c6190c5d0/evidence-1> npc:paragraphId "S1:p1.12" .
+  <https://w3id.org/nanopub-claims/example-split-shade/A7-7a1c6190c5d0/evidence-1> npc:page "1"^^<http://www.w3.org/2001/XMLSchema#integer> .
+  <https://w3id.org/nanopub-claims/example-split-shade/A7-7a1c6190c5d0/evidence-1> npc:matchType "exact" .
+  <https://w3id.org/nanopub-claims/example-split-shade/A7-7a1c6190c5d0/evidence-1> npc:section "3. Results"@en .
+  <https://doi.org/10.9999/jsa.2024.0045> a fabio:JournalArticle .
+  <https://doi.org/10.9999/jsa.2024.0045> dct:title "Effects of a Shade Canopy on Soil Moisture in Experimental Vineyard Plots"@en .
+  <https://doi.org/10.9999/jsa.2024.0045> dct:creator "Ana Ribeiro"@en .
+  <https://doi.org/10.9999/jsa.2024.0045> dct:creator "Tomas Lindqvist"@en .
+  <https://doi.org/10.9999/jsa.2024.0045> dct:creator "Mei Chen"@en .
+  <https://doi.org/10.9999/jsa.2024.0045> dct:issued "2024"^^<http://www.w3.org/2001/XMLSchema#gYear> .
+  <https://doi.org/10.9999/jsa.2024.0045> bibo:doi "10.9999/jsa.2024.0045" .
+  <https://doi.org/10.9999/jsa.2024.0045> dct:isPartOf "Journal of Synthetic Agronomy 12(3): 45-52"@en .
+  <https://doi.org/10.9999/jsa.2024.0045> schema:version "published journal article (version of record); no revision number printed" .
+  <https://doi.org/10.9999/jsa.2024.0045> npc:fileSha256 "d169ee3f54cf2b1ecc515b7344d6342d01237e5acc4658f0b86feccb7b32f52e" .
+}
+
+<https://w3id.org/nanopub-claims/example-split-shade/A7-7a1c6190c5d0/pubinfo> {
+  <https://w3id.org/nanopub-claims/example-split-shade/A7-7a1c6190c5d0> dct:created "2026-12-02T14:14:21+00:00"^^<http://www.w3.org/2001/XMLSchema#dateTime> .
+  <https://w3id.org/nanopub-claims/example-split-shade/A7-7a1c6190c5d0> dct:creator <https://github.com/yourhoneypomelo-cell/nanopub-claims> .
+  <https://w3id.org/nanopub-claims/example-split-shade/A7-7a1c6190c5d0> dct:license <https://creativecommons.org/licenses/by/4.0/> .
+  <https://w3id.org/nanopub-claims/example-split-shade/A7-7a1c6190c5d0> rdfs:label "At 30 cm depth, the soil-moisture difference between shade and open treatments was not significant (p = 0.41)."@en .
+  <https://w3id.org/nanopub-claims/example-split-shade/A7-7a1c6190c5d0> npx:introduces <https://w3id.org/nanopub-claims/example-split-shade/A7-7a1c6190c5d0/statement> .
+  <https://w3id.org/nanopub-claims/example-split-shade/A7-7a1c6190c5d0> npx:hasNanopubType hycl:AIDA-Sentence .
+  <https://w3id.org/nanopub-claims/example-split-shade/A7-7a1c6190c5d0> npc:confidence "0.95"^^<http://www.w3.org/2001/XMLSchema#decimal> .
+  <https://w3id.org/nanopub-claims/example-split-shade/A7-7a1c6190c5d0> npc:confidenceBasis "verbatim quote located on PDF p.1 (3. Results); directly stated; all 2 number(s) present in the quote" .
+  <https://w3id.org/nanopub-claims/example-split-shade/A7-7a1c6190c5d0> npc:caseId "EXAMPLE-split-shade" .
+  <https://w3id.org/nanopub-claims/example-split-shade/A7-7a1c6190c5d0> npc:localId "A7" .
+  <https://w3id.org/nanopub-claims/example-split-shade/A7-7a1c6190c5d0> rdfs:comment "Generated by the nanopub-claims Skill from the quoted source; not yet reviewed or published to a nanopublication server." .
+}
+
+<https://w3id.org/nanopub-claims/example-split-shade/A8-ec94bdba5950/Head> {
+  <https://w3id.org/nanopub-claims/example-split-shade/A8-ec94bdba5950> a np:Nanopublication .
+  <https://w3id.org/nanopub-claims/example-split-shade/A8-ec94bdba5950> np:hasAssertion <https://w3id.org/nanopub-claims/example-split-shade/A8-ec94bdba5950/assertion> .
+  <https://w3id.org/nanopub-claims/example-split-shade/A8-ec94bdba5950> np:hasProvenance <https://w3id.org/nanopub-claims/example-split-shade/A8-ec94bdba5950/provenance> .
+  <https://w3id.org/nanopub-claims/example-split-shade/A8-ec94bdba5950> np:hasPublicationInfo <https://w3id.org/nanopub-claims/example-split-shade/A8-ec94bdba5950/pubinfo> .
+}
+
+<https://w3id.org/nanopub-claims/example-split-shade/A8-ec94bdba5950/assertion> {
+  <https://w3id.org/nanopub-claims/example-split-shade/entity/shade-canopy-d2e4de21> <https://w3id.org/nanopub-claims/predicate/not_associated_with> <https://w3id.org/nanopub-claims/example-split-shade/entity/grape-yield-79738927> .
+  <https://w3id.org/nanopub-claims/example-split-shade/entity/shade-canopy-d2e4de21> rdfs:label "shade canopy"@en .
+  <https://w3id.org/nanopub-claims/example-split-shade/entity/grape-yield-79738927> rdfs:label "grape yield"@en .
+  <https://w3id.org/nanopub-claims/example-split-shade/A8-ec94bdba5950/statement> a hycl:AIDA-Sentence .
+  <https://w3id.org/nanopub-claims/example-split-shade/A8-ec94bdba5950/statement> rdfs:label "Grape yield did not differ between shaded and open vineyard plots."@en .
+  <https://w3id.org/nanopub-claims/example-split-shade/A8-ec94bdba5950/statement> rdf:subject <https://w3id.org/nanopub-claims/example-split-shade/entity/shade-canopy-d2e4de21> .
+  <https://w3id.org/nanopub-claims/example-split-shade/A8-ec94bdba5950/statement> rdf:predicate <https://w3id.org/nanopub-claims/predicate/not_associated_with> .
+  <https://w3id.org/nanopub-claims/example-split-shade/A8-ec94bdba5950/statement> rdf:object <https://w3id.org/nanopub-claims/example-split-shade/entity/grape-yield-79738927> .
+}
+
+<https://w3id.org/nanopub-claims/example-split-shade/A8-ec94bdba5950/provenance> {
+  <https://w3id.org/nanopub-claims/example-split-shade/A8-ec94bdba5950/assertion> prov:wasDerivedFrom <https://doi.org/10.9999/jsa.2024.0045> .
+  <https://w3id.org/nanopub-claims/example-split-shade/A8-ec94bdba5950/assertion> prov:wasGeneratedBy <https://w3id.org/nanopub-claims/example-split-shade/A8-ec94bdba5950/activity> .
+  <https://w3id.org/nanopub-claims/example-split-shade/A8-ec94bdba5950/activity> a prov:Activity .
+  <https://w3id.org/nanopub-claims/example-split-shade/A8-ec94bdba5950/activity> prov:wasAssociatedWith <https://github.com/yourhoneypomelo-cell/nanopub-claims> .
+  <https://w3id.org/nanopub-claims/example-split-shade/A8-ec94bdba5950/activity> prov:used <urn:sha256:d169ee3f54cf2b1ecc515b7344d6342d01237e5acc4658f0b86feccb7b32f52e> .
+  <https://w3id.org/nanopub-claims/example-split-shade/A8-ec94bdba5950/assertion> npc:evidenceType "direct" .
+  <https://w3id.org/nanopub-claims/example-split-shade/A8-ec94bdba5950/assertion> npc:assertionKind "finding" .
+  <https://w3id.org/nanopub-claims/example-split-shade/A8-ec94bdba5950/evidence-1> a oa:Annotation .
+  <https://w3id.org/nanopub-claims/example-split-shade/A8-ec94bdba5950/evidence-1> oa:hasBody <https://w3id.org/nanopub-claims/example-split-shade/A8-ec94bdba5950/assertion> .
+  <https://w3id.org/nanopub-claims/example-split-shade/A8-ec94bdba5950/evidence-1> oa:motivatedBy oa:describing .
+  <https://w3id.org/nanopub-claims/example-split-shade/A8-ec94bdba5950/evidence-1> oa:hasTarget <https://w3id.org/nanopub-claims/example-split-shade/A8-ec94bdba5950/evidence-1/target> .
+  <https://w3id.org/nanopub-claims/example-split-shade/A8-ec94bdba5950/evidence-1/target> oa:hasSource <https://doi.org/10.9999/jsa.2024.0045> .
+  <https://w3id.org/nanopub-claims/example-split-shade/A8-ec94bdba5950/evidence-1/target> oa:hasSelector <https://w3id.org/nanopub-claims/example-split-shade/A8-ec94bdba5950/evidence-1/quote> .
+  <https://w3id.org/nanopub-claims/example-split-shade/A8-ec94bdba5950/evidence-1/target> oa:hasSelector <https://w3id.org/nanopub-claims/example-split-shade/A8-ec94bdba5950/evidence-1/page> .
+  <https://w3id.org/nanopub-claims/example-split-shade/A8-ec94bdba5950/evidence-1/quote> a oa:TextQuoteSelector .
+  <https://w3id.org/nanopub-claims/example-split-shade/A8-ec94bdba5950/evidence-1/quote> oa:exact "Grape yield did not differ between shaded and open plots"@en .
+  <https://w3id.org/nanopub-claims/example-split-shade/A8-ec94bdba5950/evidence-1/quote> oa:prefix "atments was not significant (p = 0.41)."@en .
+  <https://w3id.org/nanopub-claims/example-split-shade/A8-ec94bdba5950/evidence-1/quote> oa:suffix "."@en .
+  <https://w3id.org/nanopub-claims/example-split-shade/A8-ec94bdba5950/evidence-1/page> a oa:FragmentSelector .
+  <https://w3id.org/nanopub-claims/example-split-shade/A8-ec94bdba5950/evidence-1/page> dct:conformsTo <http://tools.ietf.org/rfc/rfc3778> .
+  <https://w3id.org/nanopub-claims/example-split-shade/A8-ec94bdba5950/evidence-1/page> rdf:value "page=1" .
+  <https://w3id.org/nanopub-claims/example-split-shade/A8-ec94bdba5950/evidence-1> npc:paragraphId "S1:p1.12" .
+  <https://w3id.org/nanopub-claims/example-split-shade/A8-ec94bdba5950/evidence-1> npc:page "1"^^<http://www.w3.org/2001/XMLSchema#integer> .
+  <https://w3id.org/nanopub-claims/example-split-shade/A8-ec94bdba5950/evidence-1> npc:matchType "exact" .
+  <https://w3id.org/nanopub-claims/example-split-shade/A8-ec94bdba5950/evidence-1> npc:section "3. Results"@en .
+  <https://doi.org/10.9999/jsa.2024.0045> a fabio:JournalArticle .
+  <https://doi.org/10.9999/jsa.2024.0045> dct:title "Effects of a Shade Canopy on Soil Moisture in Experimental Vineyard Plots"@en .
+  <https://doi.org/10.9999/jsa.2024.0045> dct:creator "Ana Ribeiro"@en .
+  <https://doi.org/10.9999/jsa.2024.0045> dct:creator "Tomas Lindqvist"@en .
+  <https://doi.org/10.9999/jsa.2024.0045> dct:creator "Mei Chen"@en .
+  <https://doi.org/10.9999/jsa.2024.0045> dct:issued "2024"^^<http://www.w3.org/2001/XMLSchema#gYear> .
+  <https://doi.org/10.9999/jsa.2024.0045> bibo:doi "10.9999/jsa.2024.0045" .
+  <https://doi.org/10.9999/jsa.2024.0045> dct:isPartOf "Journal of Synthetic Agronomy 12(3): 45-52"@en .
+  <https://doi.org/10.9999/jsa.2024.0045> schema:version "published journal article (version of record); no revision number printed" .
+  <https://doi.org/10.9999/jsa.2024.0045> npc:fileSha256 "d169ee3f54cf2b1ecc515b7344d6342d01237e5acc4658f0b86feccb7b32f52e" .
+}
+
+<https://w3id.org/nanopub-claims/example-split-shade/A8-ec94bdba5950/pubinfo> {
+  <https://w3id.org/nanopub-claims/example-split-shade/A8-ec94bdba5950> dct:created "2026-12-02T14:14:21+00:00"^^<http://www.w3.org/2001/XMLSchema#dateTime> .
+  <https://w3id.org/nanopub-claims/example-split-shade/A8-ec94bdba5950> dct:creator <https://github.com/yourhoneypomelo-cell/nanopub-claims> .
+  <https://w3id.org/nanopub-claims/example-split-shade/A8-ec94bdba5950> dct:license <https://creativecommons.org/licenses/by/4.0/> .
+  <https://w3id.org/nanopub-claims/example-split-shade/A8-ec94bdba5950> rdfs:label "Grape yield did not differ between shaded and open vineyard plots."@en .
+  <https://w3id.org/nanopub-claims/example-split-shade/A8-ec94bdba5950> npx:introduces <https://w3id.org/nanopub-claims/example-split-shade/A8-ec94bdba5950/statement> .
+  <https://w3id.org/nanopub-claims/example-split-shade/A8-ec94bdba5950> npx:hasNanopubType hycl:AIDA-Sentence .
+  <https://w3id.org/nanopub-claims/example-split-shade/A8-ec94bdba5950> npc:confidence "0.86"^^<http://www.w3.org/2001/XMLSchema#decimal> .
+  <https://w3id.org/nanopub-claims/example-split-shade/A8-ec94bdba5950> npc:confidenceBasis "verbatim quote located on PDF p.1 (3. Results); directly stated; warnings: W_SUBJECT_NOT_IN_TEXT" .
+  <https://w3id.org/nanopub-claims/example-split-shade/A8-ec94bdba5950> npc:caseId "EXAMPLE-split-shade" .
+  <https://w3id.org/nanopub-claims/example-split-shade/A8-ec94bdba5950> npc:localId "A8" .
+  <https://w3id.org/nanopub-claims/example-split-shade/A8-ec94bdba5950> rdfs:comment "Generated by the nanopub-claims Skill from the quoted source; not yet reviewed or published to a nanopublication server." .
+}
+
+<https://w3id.org/nanopub-claims/example-split-shade/A9-13f293c7e74a/Head> {
+  <https://w3id.org/nanopub-claims/example-split-shade/A9-13f293c7e74a> a np:Nanopublication .
+  <https://w3id.org/nanopub-claims/example-split-shade/A9-13f293c7e74a> np:hasAssertion <https://w3id.org/nanopub-claims/example-split-shade/A9-13f293c7e74a/assertion> .
+  <https://w3id.org/nanopub-claims/example-split-shade/A9-13f293c7e74a> np:hasProvenance <https://w3id.org/nanopub-claims/example-split-shade/A9-13f293c7e74a/provenance> .
+  <https://w3id.org/nanopub-claims/example-split-shade/A9-13f293c7e74a> np:hasPublicationInfo <https://w3id.org/nanopub-claims/example-split-shade/A9-13f293c7e74a/pubinfo> .
+}
+
+<https://w3id.org/nanopub-claims/example-split-shade/A9-13f293c7e74a/assertion> {
+  <https://w3id.org/nanopub-claims/example-split-shade/entity/shaded-and-open-plots-2eb051c4> <http://semanticscience.org/resource/SIO_000216> <https://w3id.org/nanopub-claims/example-split-shade/entity/30-cm-soil-moisture-24-1-vs-23-8-458c32d5> .
+  <https://w3id.org/nanopub-claims/example-split-shade/entity/shaded-and-open-plots-2eb051c4> rdfs:label "shaded and open plots"@en .
+  <https://w3id.org/nanopub-claims/example-split-shade/entity/30-cm-soil-moisture-24-1-vs-23-8-458c32d5> rdfs:label "30 cm soil moisture 24.1% vs 23.8%"@en .
+  <https://w3id.org/nanopub-claims/example-split-shade/A9-13f293c7e74a/statement> a hycl:AIDA-Sentence .
+  <https://w3id.org/nanopub-claims/example-split-shade/A9-13f293c7e74a/statement> rdfs:label "Mean soil moisture at 30 cm was 24.1% in shaded plots and 23.8% in open plots."@en .
+  <https://w3id.org/nanopub-claims/example-split-shade/A9-13f293c7e74a/statement> rdf:subject <https://w3id.org/nanopub-claims/example-split-shade/entity/shaded-and-open-plots-2eb051c4> .
+  <https://w3id.org/nanopub-claims/example-split-shade/A9-13f293c7e74a/statement> rdf:predicate <http://semanticscience.org/resource/SIO_000216> .
+  <https://w3id.org/nanopub-claims/example-split-shade/A9-13f293c7e74a/statement> rdf:object <https://w3id.org/nanopub-claims/example-split-shade/entity/30-cm-soil-moisture-24-1-vs-23-8-458c32d5> .
+}
+
+<https://w3id.org/nanopub-claims/example-split-shade/A9-13f293c7e74a/provenance> {
+  <https://w3id.org/nanopub-claims/example-split-shade/A9-13f293c7e74a/assertion> prov:wasDerivedFrom <https://doi.org/10.9999/jsa.2024.0045> .
+  <https://w3id.org/nanopub-claims/example-split-shade/A9-13f293c7e74a/assertion> prov:wasGeneratedBy <https://w3id.org/nanopub-claims/example-split-shade/A9-13f293c7e74a/activity> .
+  <https://w3id.org/nanopub-claims/example-split-shade/A9-13f293c7e74a/activity> a prov:Activity .
+  <https://w3id.org/nanopub-claims/example-split-shade/A9-13f293c7e74a/activity> prov:wasAssociatedWith <https://github.com/yourhoneypomelo-cell/nanopub-claims> .
+  <https://w3id.org/nanopub-claims/example-split-shade/A9-13f293c7e74a/activity> prov:used <urn:sha256:d169ee3f54cf2b1ecc515b7344d6342d01237e5acc4658f0b86feccb7b32f52e> .
+  <https://w3id.org/nanopub-claims/example-split-shade/A9-13f293c7e74a/assertion> npc:evidenceType "table" .
+  <https://w3id.org/nanopub-claims/example-split-shade/A9-13f293c7e74a/assertion> npc:assertionKind "finding" .
+  <https://w3id.org/nanopub-claims/example-split-shade/A9-13f293c7e74a/evidence-1> a oa:Annotation .
+  <https://w3id.org/nanopub-claims/example-split-shade/A9-13f293c7e74a/evidence-1> oa:hasBody <https://w3id.org/nanopub-claims/example-split-shade/A9-13f293c7e74a/assertion> .
+  <https://w3id.org/nanopub-claims/example-split-shade/A9-13f293c7e74a/evidence-1> oa:motivatedBy oa:describing .
+  <https://w3id.org/nanopub-claims/example-split-shade/A9-13f293c7e74a/evidence-1> oa:hasTarget <https://w3id.org/nanopub-claims/example-split-shade/A9-13f293c7e74a/evidence-1/target> .
+  <https://w3id.org/nanopub-claims/example-split-shade/A9-13f293c7e74a/evidence-1/target> oa:hasSource <https://doi.org/10.9999/jsa.2024.0045> .
+  <https://w3id.org/nanopub-claims/example-split-shade/A9-13f293c7e74a/evidence-1/target> oa:hasSelector <https://w3id.org/nanopub-claims/example-split-shade/A9-13f293c7e74a/evidence-1/quote> .
+  <https://w3id.org/nanopub-claims/example-split-shade/A9-13f293c7e74a/evidence-1/target> oa:hasSelector <https://w3id.org/nanopub-claims/example-split-shade/A9-13f293c7e74a/evidence-1/page> .
+  <https://w3id.org/nanopub-claims/example-split-shade/A9-13f293c7e74a/evidence-1/quote> a oa:TextQuoteSelector .
+  <https://w3id.org/nanopub-claims/example-split-shade/A9-13f293c7e74a/evidence-1/quote> oa:exact "Shade 30 cm 24.1 | Open 30 cm 23.8"@en .
+  <https://w3id.org/nanopub-claims/example-split-shade/A9-13f293c7e74a/evidence-1/quote> oa:prefix "Shade 10 cm 21.9 | Open 10 cm 18.5 |"@en .
+  <https://w3id.org/nanopub-claims/example-split-shade/A9-13f293c7e74a/evidence-1/page> a oa:FragmentSelector .
+  <https://w3id.org/nanopub-claims/example-split-shade/A9-13f293c7e74a/evidence-1/page> dct:conformsTo <http://tools.ietf.org/rfc/rfc3778> .
+  <https://w3id.org/nanopub-claims/example-split-shade/A9-13f293c7e74a/evidence-1/page> rdf:value "page=1" .
+  <https://w3id.org/nanopub-claims/example-split-shade/A9-13f293c7e74a/evidence-1> npc:paragraphId "S1:p1.14" .
+  <https://w3id.org/nanopub-claims/example-split-shade/A9-13f293c7e74a/evidence-1> npc:page "1"^^<http://www.w3.org/2001/XMLSchema#integer> .
+  <https://w3id.org/nanopub-claims/example-split-shade/A9-13f293c7e74a/evidence-1> npc:matchType "exact" .
+  <https://w3id.org/nanopub-claims/example-split-shade/A9-13f293c7e74a/evidence-1> npc:section "3. Results"@en .
+  <https://doi.org/10.9999/jsa.2024.0045> a fabio:JournalArticle .
+  <https://doi.org/10.9999/jsa.2024.0045> dct:title "Effects of a Shade Canopy on Soil Moisture in Experimental Vineyard Plots"@en .
+  <https://doi.org/10.9999/jsa.2024.0045> dct:creator "Ana Ribeiro"@en .
+  <https://doi.org/10.9999/jsa.2024.0045> dct:creator "Tomas Lindqvist"@en .
+  <https://doi.org/10.9999/jsa.2024.0045> dct:creator "Mei Chen"@en .
+  <https://doi.org/10.9999/jsa.2024.0045> dct:issued "2024"^^<http://www.w3.org/2001/XMLSchema#gYear> .
+  <https://doi.org/10.9999/jsa.2024.0045> bibo:doi "10.9999/jsa.2024.0045" .
+  <https://doi.org/10.9999/jsa.2024.0045> dct:isPartOf "Journal of Synthetic Agronomy 12(3): 45-52"@en .
+  <https://doi.org/10.9999/jsa.2024.0045> schema:version "published journal article (version of record); no revision number printed" .
+  <https://doi.org/10.9999/jsa.2024.0045> npc:fileSha256 "d169ee3f54cf2b1ecc515b7344d6342d01237e5acc4658f0b86feccb7b32f52e" .
+}
+
+<https://w3id.org/nanopub-claims/example-split-shade/A9-13f293c7e74a/pubinfo> {
+  <https://w3id.org/nanopub-claims/example-split-shade/A9-13f293c7e74a> dct:created "2026-12-02T14:14:21+00:00"^^<http://www.w3.org/2001/XMLSchema#dateTime> .
+  <https://w3id.org/nanopub-claims/example-split-shade/A9-13f293c7e74a> dct:creator <https://github.com/yourhoneypomelo-cell/nanopub-claims> .
+  <https://w3id.org/nanopub-claims/example-split-shade/A9-13f293c7e74a> dct:license <https://creativecommons.org/licenses/by/4.0/> .
+  <https://w3id.org/nanopub-claims/example-split-shade/A9-13f293c7e74a> rdfs:label "Mean soil moisture at 30 cm was 24.1% in shaded plots and 23.8% in open plots."@en .
+  <https://w3id.org/nanopub-claims/example-split-shade/A9-13f293c7e74a> npx:introduces <https://w3id.org/nanopub-claims/example-split-shade/A9-13f293c7e74a/statement> .
+  <https://w3id.org/nanopub-claims/example-split-shade/A9-13f293c7e74a> npx:hasNanopubType hycl:AIDA-Sentence .
+  <https://w3id.org/nanopub-claims/example-split-shade/A9-13f293c7e74a> npc:confidence "0.95"^^<http://www.w3.org/2001/XMLSchema#decimal> .
+  <https://w3id.org/nanopub-claims/example-split-shade/A9-13f293c7e74a> npc:confidenceBasis "verbatim quote located on PDF p.1 (3. Results); stated in a table row; all 3 number(s) present in the quote" .
+  <https://w3id.org/nanopub-claims/example-split-shade/A9-13f293c7e74a> npc:caseId "EXAMPLE-split-shade" .
+  <https://w3id.org/nanopub-claims/example-split-shade/A9-13f293c7e74a> npc:localId "A9" .
+  <https://w3id.org/nanopub-claims/example-split-shade/A9-13f293c7e74a> rdfs:comment "Generated by the nanopub-claims Skill from the quoted source; not yet reviewed or published to a nanopublication server." .
+}

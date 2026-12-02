@@ -46,7 +46,8 @@ FLAT_ALIASES = {
                          "置信度依据", "依据", "置信依据"],
     "kind": ["kind", "claimtype", "assertiontype", "type", "category", "断言类型", "类型"],
     "certainty": ["certainty", "hedging", "modality", "确定性"],
-    "support": ["support", "supportstatus", "checkstatus", "verification", "validation", "核验状态", "支持度"],
+    "check_status": ["support", "supportstatus", "checkstatus", "verification", "validation", "核验状态", "支持度",
+                     "status"],
     "source_ref": ["source", "sourceid", "paper", "doi", "citation", "reference", "来源", "文献"],
     "question": ["question", "questiontext", "query", "问题"],
     "answer": ["answer", "answertext", "response", "result", "答案", "回答", "结论"],
@@ -287,7 +288,7 @@ ZH_ITEM_KEYS = {
     "evidence_type": "证据类型", "confidence": "置信度", "confidence_basis": "置信度依据", "np_id": "标识符",
     "question": "问题", "answer": "答案", "status": "状态", "verdict": "判定", "explanation": "说明",
     "statement": "待核验断言", "kind": "断言类型", "certainty": "确定性", "evidence": "证据列表",
-    "support": "核验状态", "issues": "质量问题", "assertions": "依据断言", "corrected": "修正表述",
+    "check_status": "核验状态", "issues": "质量问题", "assertions": "依据断言", "corrected": "修正表述",
     "value": "数值", "unit": "单位", "predicate_iri": "关系IRI", "relation_text": "关系原文", "note": "备注",
 }
 ZH_SOURCE_KEYS = {"title": "题名", "authors": "作者", "year": "年份", "doi": "DOI", "version": "版本",
@@ -340,7 +341,8 @@ def project(contract, canon, views, fields_override=None):
                 out[name] = [project_object(item, r, missing, "%s[]" % name, groups=r.get("_groups"))
                              for r in rows]
             else:
-                clean = [{k: v for k, v in r.items() if not k.startswith("_")} for r in rows]
+                clean = [{k: v for k, v in r.items() if not k.startswith("_") and not (
+                    k == "evidence" and r.get("_single_ev"))} for r in rows]
                 out[name] = [_zh(r, ZH_ITEM_KEYS) for r in clean] if zh else clean
         elif role == "uncertain":
             vals = views["uncertain"]
@@ -371,7 +373,10 @@ def project(contract, canon, views, fields_override=None):
             extras["source"] = views["source"]
         for role in ("assertions", "answers", "verdicts"):
             if role not in present_roles and views[role]:
-                extras[role] = [{k: v for k, v in r.items() if not k.startswith("_")} for r in views[role]]
+                extras[role] = [{k: v for k, v in r.items() if not k.startswith("_") and not (
+                    k == "evidence" and r.get("_single_ev"))} for r in views[role]]
+        if canon.get("quality_summary"):
+            extras["quality_summary"] = canon["quality_summary"]
         extras["limitations"] = canon.get("limitations")
         extras["change_log"] = canon.get("change_log")
         extras["exports"] = canon.get("exports")

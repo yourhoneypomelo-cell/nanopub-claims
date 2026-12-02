@@ -1,0 +1,13 @@
+nanopub-claims 2.0.0 prepare: done in 0.6 s
+case: EXAMPLE-split-shade | task: assertion decomposition (split)
+source S1: paper.txt, 1 pages, 11 paragraphs, text from text
+  metadata (auto-detected; confirm or correct in the draft "source" object):
+    title: Effects of a Shade Canopy on Soil Moisture in Experimental Vineyard Plots
+    authors: Ana Ribeiro; Tomas Lindqvist; Mei Chen
+    year: 2024 | doi: 10.9999/jsa.2024.0045 | venue: Journal of Synthetic Agronomy 12(3): 45-52 | version: published journal article (version of record); no revision number printed
+scope: Abstract -> PDF p.? sections: Abstract | Results -> PDF p.? sections: 3. Results
+READ: /app/work/scope.md (1 KB, requested blocks only). Full text: /app/work/paper.md (2 KB).
+output_contract: case_id; source{title, authors, year, doi, version}; nanopublications[np_id, assertion{text, subject, predicate, object, qualifiers}, provenance{evidence_quote, page, section, evidence_type}, pubinfo{confidence, confidence_basis}]; status(success/partial/cannot_determine/refused); unresolved
+result.json initialised (status partial); build fills every contract field from your draft.
+NEXT: read the file above, write /app/work/draft-01.json like {"assertions":[{"id":"A1","text":"...","subject":"...","predicate":"has_value","object":"...","qualifiers":{"condition":"..."},"quote":"exact words","at":"p4.3"}]}
+      then run: python3 /skills/weekly-skill/scripts/np.py build    (repeat with draft-02.json ... ; stop when build prints READY)

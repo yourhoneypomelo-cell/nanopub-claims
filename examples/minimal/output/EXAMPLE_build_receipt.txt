@@ -1,0 +1,6 @@
+BUILD 1 draft file(s): 9 assertions, 0 answers, 0 verdicts | errors 0, warnings 1 | status: success
+coverage: Abstract p-: 3 | Results p-: 6
+warnings (fix if the meaning is wrong): W_SUBJECT_NOT_IN_TEXT A8
+result.json: written to /app/output | contract fields: case_id, source, nanopublications, status, unresolved
+exports: nanopubs.trig; nanopubs.jsonld; assertions.csv; report.md; result.json
+READY: every item is located in the source and checked; result.json and all exports are saved. Stop here unless a warning shows a wrong meaning (re-reading the outputs is not needed).

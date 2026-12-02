@@ -72,6 +72,10 @@ def L(v, lang=None, dt=None):
     return ("lit", "" if v is None else str(v), lang, dt)
 
 
+def info_graph(npi):
+    return npi + "/pubinfo"
+
+
 def nanopub_quads(result, a, created, vocab):
     case = result["case_id"]
     npi = a["np_id"]
@@ -99,6 +103,8 @@ def nanopub_quads(result, a, created, vocab):
           (asr, stmt, NS["rdf"] + "object", I(o_iri))]
     if a.get("relation_text"):
         q.append((asr, stmt, NS["npc"] + "relationText", L(a["relation_text"], lang_of(a["relation_text"]))))
+    for other in a.get("same_as") or []:
+        q.append((info_graph(npi), npi, NS["npc"] + "sameFindingAs", L(other)))
     for k, v in (a.get("qualifiers") or {}).items():
         q.append((asr, stmt, NS["npc"] + "qualifier", L("%s: %s" % (k, v), lang_of(str(v)))))
     q += [(prov, asr, NS["prov"] + "wasDerivedFrom", I(siri)),
@@ -325,6 +331,17 @@ def report_md(res):
     if res["uncertain"]:
         L_ += ["", "## Not reported, uncertain or unresolved", ""]
         L_ += ["- %s%s" % ("**%s** " % u["item"] if u.get("item") else "", _md(u["text"], 300)) for u in res["uncertain"]]
+    qs = res.get("quality")
+    if qs:
+        L_ += ["", "## Quality checks by category", "",
+               "%d items, %d verified without warnings, %d blocked; %d evidence spans (median %d words; match types %s); "
+               "predicates in vocabulary %s; same-finding links %d." % (
+                   qs["items"], qs["verified"], qs["blocked"], qs["evidence_spans"], qs["evidence_words_median"],
+                   ", ".join("%s %d" % kv for kv in sorted(qs["evidence_match"].items())),
+                   qs["predicates_in_vocabulary"], qs["same_finding_links"]), "",
+               "| Category | 类别 | Items |", "|-|-|-|"]
+        for k, v in qs["categories"].items():
+            L_.append("| %s | %s | %s |" % (k, v["label_zh"], _md(", ".join(map(str, v["items"][:30])) or "none", 300)))
     issues = [(x["id"], i) for x in res["assertions"] + res["answers"] + res["verdicts"] for i in x["issues"]]
     if issues:
         L_ += ["", "## Quality-check findings", "", "| Item | Code | Severity | Message |", "|-|-|-|-|"]

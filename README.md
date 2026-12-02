@@ -1,30 +1,84 @@
-# nanopub-claims：科研断言拆解、证据绑定与 Nanopublication 导出 Skill
+# nanopub-claims 2.0 — evidence-bound assertions from scientific papers
 
-参赛题目：阅读14｜Nanopublication（product-arena-09-0e8befd4）。
+Contest: 阅读14｜Nanopublication (`product-arena-09-0e8befd4`). A Skill for agent harnesses (DeepSeek Harness,
+Claude Code, Codex, …) that turns a paper into **atomic assertions, answers or verdicts, each bound to a
+verbatim quote with its PDF page, paragraph, section, character offsets and page highlight**, plus
+bibliographic provenance, and writes the case's `result.json` and nanopublication exports.
 
-把论文段落拆成可单独判断真假的断言，每条断言绑定原文中最小的逐字证据片段（页码 + 段落 id），记录来源元数据（标题、作者、年份、DOI/arXiv、版本、文件 sha256），用可复现的规则做质量检查，最后导出 `result.json` 和 nanopublication TriG / JSON-LD / CSV。
+拆得细 (one fact per assertion, conditions kept) · 对得上 (the script locates every quote in the source and
+stores the source's own span) · 追得回 (DOI/title/authors/year/version with where each was found, file
+SHA-256, printed page numbers) · 读得懂 (contract-shaped JSON, TriG/JSON-LD nanopublications, CSV, report).
 
-- Agent 入口：[SKILL.md](SKILL.md)
-- 字段字典：[docs/FIELDS.md](docs/FIELDS.md)；质量规则：[docs/QUALITY_RULES.md](docs/QUALITY_RULES.md)；方法与限制：[docs/METHOD.md](docs/METHOD.md)；实测增益：[docs/GAIN.md](docs/GAIN.md)；机器校验与人工判断的分界：[docs/MACHINE_VS_HUMAN.md](docs/MACHINE_VS_HUMAN.md)
-- 受控词表：[resources/vocab.json](resources/vocab.json)
-- 示例（合成段落，非正式案例结果）：[examples/](examples/)
+## How it works
 
-## 快速使用
-
-```bash
-python3 scripts/np.py prepare --input /input --work /app/work --output /app/output
-# Agent 读 /app/work/hints.md、sections.md（或 items.md），按段落用 show 看、用 apply 写：
-python3 scripts/np.py show S1:p1.6
-# 将带真实引用的 JSON 草稿另存为 UTF-8，再导入。
-python3 scripts/np.py apply /app/work/batch.json
-python3 scripts/np.py finalize        # 完成结果和导出。prepare、add 和 apply 会先保存阶段结果。
-python3 scripts/selftest.py           # 自测，期望 "failed": 0
+```
+prepare  ─ extract text (PyMuPDF → poppler → pdfplumber → pypdf → Tesseract OCR), detect metadata,
+           map the requested scope to PDF pages, write scope.md / paper.md, initial result.json
+agent    ─ reads scope.md, writes draft-01.json, draft-02.json … (assertions | answers | verdicts with quotes)
+build    ─ locate each quote → evidence record; check numbers, hedges, negation, self-containment,
+           duplicates; confidence from evidence; project onto output_contract; write result.json,
+           nanopubs.trig/.jsonld, assertions.csv, report.md, evidence/*.png; print a short receipt
 ```
 
-可用 `np.py scope "Results" --pages 3-8` 按章节和页码定位。优先读相关段落，核对表格列名、单位和原页。
-扫描件使用自动 OCR，并在需要时核对页面图像。`result.json` 由脚本生成。
-草稿字段参见 [Skill 中的最小示例](SKILL.md) 和 [合成材料示例](examples/)。
+The agent never transcribes page numbers, offsets or metadata, and never writes `result.json` by hand. The
+receipt names each failing item with a concrete fix, so a typical case needs 10–20 tool calls.
 
-文本输入可用 Python 标准库处理。PDF 解析至少需要 PyMuPDF、Poppler 的 `pdftotext`、pdfplumber 或 pypdf 之一。
-页面图像需要 PyMuPDF 或 Poppler 的 `pdftoppm`，扫描件 OCR 还需要 Tesseract 及对应语言数据。
-如有 rdflib，脚本会用它进一步校验 TriG。
+## Use
+
+```bash
+S=/skills/weekly-skill/scripts           # or <this folder>/scripts
+python3 $S/np.py prepare                 # --input /input --work /app/work --output /app/output (defaults)
+# read /app/work/scope.md, write /app/work/draft-01.json (format: SKILL.md)
+python3 $S/np.py build                   # repeat after each new draft file; stop at READY
+python3 $S/np.py find "phrase"           # locate a passage
+python3 $S/np.py page 6                  # one page with table columns kept (+ PNG)
+python3 $S/selftest.py                   # offline self-test, expects "failed": 0
+```
+
+Try it on the synthetic example: `python3 scripts/np.py prepare --input examples/minimal/input --work /tmp/w
+--output /tmp/o`, copy `examples/minimal/draft-01.json` to `/tmp/w/`, then `python3 scripts/np.py build --work
+/tmp/w --output /tmp/o`. The expected outputs are in `examples/minimal/output/` (marked as examples).
+
+## Requirements
+
+Python 3.8+ standard library. PDF text needs one of PyMuPDF (`fitz`), poppler `pdftotext`, pdfplumber or
+pypdf; page highlights and rectangles need PyMuPDF; scanned PDFs need Tesseract (`eng`, `chi_sim`) and a page
+renderer (PyMuPDF or `pdftoppm`); rdflib, when present, validates the TriG. Missing tools degrade to the next
+backend and are reported in `result.json` (`limitations`, `uncertainties`). No network access is used.
+
+## Files
+
+| Path | Purpose |
+| --- | --- |
+| `SKILL.md` | the agent-facing workflow, draft format and quality rules |
+| `scripts/np.py` | CLI: `prepare`, `build`, `find`, `page` |
+| `scripts/nplib/extract.py`, `textnorm.py` | PDF/text/markup/image extraction with column order, running-header removal, cross-page links, OCR |
+| `scripts/nplib/source.py` | case reading, materials, page labels, metadata with locations, scope → pages, reading files |
+| `scripts/nplib/locate.py` | quote → exact source span (exact, normalised, continued, elided, approximate) |
+| `scripts/nplib/checks.py` | check codes and evidence-based confidence |
+| `scripts/nplib/contract.py` | output_contract projection (JSON Schema, field descriptions, field lists; EN/ZH) |
+| `scripts/nplib/export.py` | nanopublication quads → TriG/JSON-LD, CSV, report, highlighted pages |
+| `scripts/nplib/draft.py` | lenient draft parsing and merging |
+| `resources/vocab.json` | predicates with ontology IRIs and EN/ZH cue words; controlled values |
+| `docs/FIELDS.md`, `docs/RULES.md`, `docs/PREDICATES.md` | field dictionary, extraction rules and check codes, predicate table |
+| `docs/BENCHMARK.md` | measured paired runs (base vs Skill) and how to reproduce them |
+| `examples/` | synthetic minimal case, draft and outputs; 20 example assertions |
+| `benchmark/cases.json` | reusable question set of open-access papers with checkable key facts |
+
+## Scope and limits
+
+- Works on any task phrased as assertion decomposition, question answering or statement verification over
+  PDFs, text, HTML/JATS or images; other reading tasks can still use `assertions` plus `fields`.
+- Mechanical checks cover location, numbers, hedges, negation, citations, duplicates and self-containment.
+  Entailment, relation direction and completeness remain the reading agent's judgement (see RULES §6).
+- Text inside figures is not read; figure values are reported only when the text or caption states them.
+- Quotes follow the PDF text layer. Some PDFs map symbols to wrong glyphs (`=` as `¼`, `<` as `,`); the
+  quote keeps the layer's characters so it can be found again, and the agent notes the glyph issue.
+- Identifiers are local, stable IRIs; publishing to a nanopublication server (trusty URIs, signing) is a
+  separate step, e.g. with nanopub-py.
+
+## Maintenance
+
+Version 2.0.0 (December 2026). Issues and changes: the GitHub repository in `GITHUB_URL.txt`. The vocabulary
+is versioned in `resources/vocab.json`; `docs/PREDICATES.md` is generated from it. Licence: CC BY 4.0 for
+docs and outputs, MIT for code.
