@@ -123,6 +123,8 @@ def check_claim(c, vocab, para_text_of):
                        r"lead[s]?|outperform(s|ed)?|correlate[sd]?|bind[s]?|require[sd]?)\b", st, re.I)
     if COMPOUND_RE.search(st) or len(verbs) >= 3:
         add("Q03_COMPOUND_CLAIM")
+    if re.match(r"^(he|she|it|they|them|this|these|those|such)", (c.get("subject") or "").strip(), re.I):
+        add("Q23_NOT_SELF_CONTAINED", "subject is a pronoun: %r" % c.get("subject"))
     m = CONTEXT_WORDS.search(st)
     if m and c.get("claim_type") not in ("method",):
         add("Q23_NOT_SELF_CONTAINED", m.group(0))

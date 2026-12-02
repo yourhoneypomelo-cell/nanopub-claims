@@ -151,6 +151,12 @@ presented as the paper's findings.
 | Understood without the paper: no we / our / this / it, acronyms spelled out | "This decline is apparent regardless of habitat type." | "The decline in flying insect biomass is apparent regardless of habitat type." |
 | One fact; keep its conditions (place, time, dose, population, dataset) | "Biomass declined 76% seasonally and 82% in mid-summer." | two claims, one per number |
 | Hedge goes to `certainty`, not dropped | "Insect loss provokes cascading effects." (paper: "is expected to") | same words + `certainty: hedged` |
+| Keep who said or did it | "Transparent communication is important." | "Smith argues that transparent communication is important." |
+| Entities by name, never a pronoun | "They declined by 76%." | "Flying insect biomass in the 63 areas declined by 76%." |
+
+Two tests decide "self-contained" (Claimify, ACL 2025): read alone it must be understandable, **and** it
+must mean the same as it does in the paper. A claim that passes the first test but shifts meaning (drops
+"is expected to", changes the comparison) fails the second and must be rewritten or dropped.
 
 `add` flags breaks of these rules as `Q23_NOT_SELF_CONTAINED` and `Q24_SELF_REFERENCE`: rewrite the
 statement and add it again with the same `claim_id`.
