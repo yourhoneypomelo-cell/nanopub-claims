@@ -324,13 +324,18 @@ def map_relation_text_(text, vocab):
     return quality.map_relation_text(text, vocab) if hasattr(quality, "map_relation_text") else None
 
 
-CALL_LIMIT = 26          # reading calls after prepare; a run that needs more is reading too much
-TIME_LIMIT = 700         # seconds after prepare, leaving ~180 s for finalize and the last writes
+TIME_LIMIT = 600         # seconds after prepare: time is the real budget, not the number of reads
+READ_SOFT = 18           # after this many reads, every `show` also says: start writing with apply
+READ_HARD = 35           # only a pathological number of reads is refused
 
 
 def _budget(work, reset=False, bump=False):
-    """Persisted call counter and clock for the run, so the budget rule is enforced, not suggested."""
-    b = {"start": None, "calls": 0}
+    """Persisted clock and read counter for the run.
+
+    Time is what the platform limits, so time is what this refuses on. Counting every script call proved
+    harmful (a run was blocked after 171 s with 26 reads and no claim saved): reads are free until late,
+    then nudged, and only a runaway number is refused."""
+    b = {"start": None, "calls": 0, "writes": 0}
     path = os.path.join(work, "budget.json") if work else None
     if path and os.path.isfile(path) and not reset:
         try:
@@ -338,7 +343,7 @@ def _budget(work, reset=False, bump=False):
         except Exception:
             pass
     if reset or not b.get("start"):
-        b = {"start": time.time(), "calls": 0}
+        b = {"start": time.time(), "calls": 0, "writes": 0}
     if bump:
         b["calls"] = int(b.get("calls", 0)) + 1
     if path:
@@ -348,10 +353,17 @@ def _budget(work, reset=False, bump=False):
         except Exception:
             pass
     used, elapsed = b.get("calls", 0), time.time() - (b.get("start") or time.time())
-    if used > CALL_LIMIT or elapsed > TIME_LIMIT:
-        b["stop"] = ("BUDGET: %d script calls and %d s used. Stop reading now and run `np.py finalize`; "
-                     "a saved result with the claims you have beats a run that is cut off."
-                     % (used, int(elapsed)))
+    if elapsed > TIME_LIMIT:
+        b["stop"] = ("BUDGET: %d s used. Stop reading now and run `np.py finalize`; a saved result with the "
+                     "claims you have beats a run that is cut off." % int(elapsed))
+    elif used > READ_HARD:
+        b["stop"] = ("BUDGET: %d reads. A claim set is better than more reading: run `np.py finalize` now, "
+                     "or `np.py apply` first if you have claims from what you already read." % used)
+    elif used > READ_SOFT and not b.get("writes"):
+        b["stop"] = ("BUDGET NOTE: %d reads and no claim written yet. Write the claims of the paragraphs you "
+                     "already have with `np.py apply`, then read further if time allows." % used)
+    elif b.get("writes"):
+        b.pop("stop", None)     # a note from before the first write is stale once claims exist
     return b
 
 
@@ -374,6 +386,12 @@ def main(argv=None):
     # by the script itself rather than by a rule the model may ignore
     if a.cmd != "prepare":
         b = _budget(a.work, bump=a.cmd not in ("finalize", "verify", "check"))
+        if a.cmd in ("apply", "add"):
+            b["writes"] = int(b.get("writes", 0)) + 1
+            try:
+                json.dump(b, open(os.path.join(a.work, "budget.json"), "w", encoding="utf-8"))
+            except Exception:
+                pass
         if b.get("stop") and a.cmd in ("find", "show", "tables", "locate"):
             print(b["stop"])
             return 0
