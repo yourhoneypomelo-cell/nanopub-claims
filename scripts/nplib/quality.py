@@ -170,6 +170,9 @@ REFERENTIAL_SUBJECT = re.compile(
 )
 EXPLICIT_HEDGE = re.compile(r"\b(?:may|might|could)\s+(?=[a-z])|\b(?:possibly|potentially)\b|可能|或许|也许", re.I)
 QUALIFIED_WORDING = [*tn.HEDGES, "can", "consistent with", "不能排除", "不排除"]
+ADDITIVE_NOT = re.compile(
+    r"\bnot(?=\s+only\s+[^.!?;。！？；\s][^.!?;。！？；]*?\bbut\s+also\s+[^.!?;。！？；\s])", re.I
+)
 RANGE_WITH_OUTCOME = re.compile(
     r"(?P<trend>[^;]+?),\s*(?:rising|falling|ranging|varying|increasing|decreasing)\s+from\s+"
     r"(?P<range>[^,;]+?\s+to\s+[^,;]+),\s*(?P<outcome>[^;]+)", re.I
@@ -391,11 +394,14 @@ def check_claim(c, vocab, para_text_of):
                                           for e, span in zip(located, spans)))
         if ev_hedge and (c.get("certainty") == "asserted" or explicit_hedge_omitted):
             add("Q07_HEDGE_LOST", ev_hedge)
+        # A complete "not only X but also Y" construction asserts X and Y. Require the pair
+        # in one quoted span and preserve any other negation tokens inside either operand.
+        polarity_spans = [ADDITIVE_NOT.sub("", span) for span in spans]
         neg_claim = c.get("certainty") == "negated" or c.get("relation") == "not_associated_with" or bool(
-            tn.has_any(st, tn.NEGATIONS))
-        neg_ev = _has_negation(" ".join(spans))
+            tn.has_any(ADDITIVE_NOT.sub("", st), tn.NEGATIONS))
+        neg_ev = _has_negation(" ".join(polarity_spans))
         if neg_ev and not neg_claim:
-            neg_ev = _has_negation(" ".join(span for e, span in zip(located, spans)
+            neg_ev = _has_negation(" ".join(polarity for e, span, polarity in zip(located, spans, polarity_spans)
                                            if not _negation_belongs_to_range(e, span, st)))
         if neg_ev != neg_claim and c.get("claim_type") != "limitation":
             add("Q08_NEGATION_MISMATCH", {"evidence_negated": neg_ev, "claim_negated": neg_claim})

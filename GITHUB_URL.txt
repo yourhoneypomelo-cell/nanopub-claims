@@ -1,2 +1,2 @@
-https://github.com/yourhoneypomelo-cell/nanopub-claims
+https://github.com/yourhoneypomelo-cell/nanopub-claims/tree/playground-r44-20261202
 SKILL.md

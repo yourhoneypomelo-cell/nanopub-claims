@@ -5,10 +5,8 @@ description: "Read scientific PDF or text and answer, verify, or split claims wi
 
 # Scientific reading with evidence
 
-Read the case's actual question, scope, source files and output contract. Keep the requested answer
-and every key decision tied to the smallest sufficient original quote, table row or figure location.
-Use the scripts for extraction, evidence binding, validation and export. You decide what the source
-supports and whether a reported result answers the question.
+Read the actual question, scope, sources and output contract. Tie each key decision to the
+smallest sufficient original quote, table row or figure location. You decide what the source supports.
 
 ## 1. Prepare and identify the task
 
@@ -21,11 +19,8 @@ python3 "$S/np.py" prepare --input /input --work /app/work --output /app/output
 
 Read `/app/work/hints.md` for the original task, extracted sources and output fields. Use the
 full task or case file if the hints omit a constraint. Follow their requested language and keep
-quotes in the source language. Your draft uses the flat claim or answer fields shown below.
-`prepare` reads source metadata. `add` and `apply` bind quotations and page locations.
-`finalize` creates identifiers and maps the draft to the requested structure, including nested
-assertion, provenance and publication information. Check the reported unresolved paths after
-you have saved a first batch.
+quotes in the source language. Use the flat drafts below. The scripts bind citations, create
+identifiers, and map nested fields. Check unresolved paths after the first save.
 
 ## 2. Read and save the first supported decisions
 
@@ -35,11 +30,9 @@ you have saved a first batch.
 | Verify supplied statements | `/app/work/items.md`, then passages that can support or refute each statement | Use `add` for one verdict per supplied assertion ID |
 | Split, extract or structure conclusions | The task's requested sections or pages, then `/app/work/sections.md` for locations | Use `apply` for independently checkable claims with exact span references |
 
-After locating the first clear findings or answers, write a small UTF-8 JSON batch to
-`/app/work/batch.json` and import it immediately. Check that `saved` names a draft file and
-continue reading from there. The scripts bind the evidence and update `result.json` on each save.
-Open field references or implementation details after the first save if a command or the output
-contract reports a problem.
+Write the first supported decisions to `/app/work/batch.json` as UTF-8 JSON and import immediately.
+Check that `saved` names a draft file. Each save updates `result.json` and any claim exports.
+Open field references or implementation details after the first save if a problem remains.
 
 ```bash
 python3 "$S/np.py" show S1:p1.6 S1:p2.3
@@ -49,9 +42,8 @@ python3 "$S/np.py" tables "Table 2"
 python3 "$S/np.py" page S1 6
 ```
 
-If a preview includes enough evidence, cite its displayed reference. Pass several known short
-paragraph IDs to `show` when they fit in one read. Narrow `scope` by the task's section or page
-range and use `page` when a table or figure needs layout context.
+Cite the displayed reference when its text is sufficient. Use `show` for context, `scope`
+with a section number or page range, and `page` for table or figure layout.
 
 ### First claim in a split
 
@@ -124,7 +116,8 @@ remains after the first pass. Keep the supplied Skill files as installed.
 python3 "$S/np.py" finalize
 ```
 
-Use the status, missing paths and evidence issues in the command summary to check the result.
+Use the status, `scope_gaps`, missing paths and evidence issues in the command summary. For QA,
+`answer_blockers` gives the affected item IDs and any values missing from their evidence.
 When the output contract and the key findings are covered, finish the case. If you can fix a
 consequential gap, use `add` with the existing `claim_id` or `question_id`, then finalize again.
 The summary points to `finalize-details.json` in the work directory for full diagnostics when
