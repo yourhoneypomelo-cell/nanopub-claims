@@ -147,6 +147,11 @@ def run(input_dir, work, output):
                   "`np.py finalize`, then stop"]
         f.write("- Suggested steps: %s.\n" % " -> ".join(steps))
         f.write("\nDo not open case.json or task.md again; their content that matters is above.\n")
+        if any((s.get("extraction") or {}).get("ocr") for s in sources):
+            f.write("\nThe material has no text layer and was OCR'd already (tesseract). The OCR text in "
+                    "`show <pid>` is the citable source: cite it by clause as usual. Do not run OCR or render "
+                    "pages yourself; evidence from it is checked against the OCR text (page_verified=false).\n")
+        f.write("\nNever write /app/output/result.json yourself: only `np.py finalize` writes it.\n")
     with open(os.path.join(work, "sections.md"), "w", encoding="utf-8") as f:
         f.write("# Section map: each section and its body paragraphs in reading order\n\n"
                 "Use these ids with `np.py show <pid>`. 'first paragraph of the Discussion' = the first id listed "

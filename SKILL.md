@@ -21,6 +21,10 @@ output contract and write TriG/JSON-LD/CSV. **The scripts never invent content.*
   leave the claim out and list it in `uncertainties`.
 - **Write claims a paragraph at a time with `np.py apply`** (step 2), never a long hand-written JSON block:
   long replies are cut off at 16k tokens and everything unwritten is lost.
+- **Only `np.py finalize` writes `/app/output/result.json`.** Never write or edit it yourself: a hand-made
+  result has no evidence quotes and scores near zero.
+- **If `prepare` reports OCR** (a scanned PDF), the extracted text is already the citable source: cite it by
+  clause as usual. Do not run OCR or render pages yourself; that path produces answers with no evidence.
 - Do not read this skill's source code and do not edit files in `/app/work`. Pages, cross-page
   paragraphs, ligatures and hyphenation are handled by the scripts.
 - Use only the case material. No outside knowledge, even when you are sure.
