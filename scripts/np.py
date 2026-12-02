@@ -966,11 +966,18 @@ def _receipt(st, file_reports, assertions, answers, verdicts, coverage, errors, 
         if len(errors) > 14:
             L.append("  ... %d more in %s" % (len(errors) - 14, "work/build.json"))
     if warns:
+        meaning = {"W_HEDGE_DROPPED", "W_NEGATION_MISMATCH", "W_QUOTE_REPAIRED", "W_DUPLICATE"}
         by = {}
         for iid, i in warns:
             by.setdefault(i["code"], []).append(iid)
-        L.append("warnings (fix if the meaning is wrong): " + " | ".join(
-            "%s %s" % (c, ",".join(ids[:8]) + ("+%d" % (len(ids) - 8) if len(ids) > 8 else "")) for c, ids in by.items()))
+        key = {c: ids for c, ids in by.items() if c in meaning}
+        style = sum(len(ids) for c, ids in by.items() if c not in meaning)
+        if key:
+            L.append("check meaning (optional): " + " | ".join(
+                "%s %s" % (c, ",".join(ids[:6]) + ("+%d" % (len(ids) - 6) if len(ids) > 6 else ""))
+                for c, ids in key.items()))
+        if style:
+            L.append("style notes: %d (listed in report.md; they do not block anything)" % style)
     un = rep.get("unfilled") or []
     viol = rep.get("violations") or []
     L.append("result.json: written to %s | contract fields: %s%s%s" % (
@@ -995,6 +1002,14 @@ def _receipt(st, file_reports, assertions, answers, verdicts, coverage, errors, 
                  "result.json and all exports are saved. Stop here (re-reading the outputs is not needed).")
     else:
         L.append("NEXT: " + _next_hint(st, errors, pending, coverage, reason))
+    mins = _elapsed_minutes(st)
+    if mins is not None:
+        if mins >= 9:
+            L.append("TIME: %.0f min since prepare (limit 15). %s" % (
+                mins, "Stop now: the saved result is complete." if status == "success" else
+                "Fix only blocking errors in one more draft, build once, then stop; the saved result is kept."))
+        else:
+            L.append("time since prepare: %.0f min of 15" % mins)
     text = "\n".join(L)
     try:
         _write_text(os.path.join(st["work"], "receipt.txt"), text + "\n")
@@ -1002,6 +1017,14 @@ def _receipt(st, file_reports, assertions, answers, verdicts, coverage, errors, 
         pass
     print(text)
     sys.stdout.flush()
+
+
+def _elapsed_minutes(st):
+    try:
+        t0 = datetime.datetime.fromisoformat(st["prepared_at"])
+        return (datetime.datetime.now(datetime.timezone.utc) - t0).total_seconds() / 60.0
+    except (KeyError, ValueError, TypeError):
+        return None
 
 
 def _next_hint(st, errors, pending, coverage, reason):
@@ -1050,8 +1073,9 @@ def cmd_page(a):
     _write_text(txt, text)
     png = source.render_page_png(d["path"], a.number, os.path.join(work, "pages", "%s-p%d.png" % (d["source_id"],
                                                                                                  a.number)))
-    print("PDF page %d layout text (also saved to %s%s):\n" % (a.number, txt.replace("\\", "/"),
-                                                               "; image " + png.replace("\\", "/") if png else ""))
+    print("PDF page %d layout text (also saved to %s%s):\n" % (
+        a.number, txt.replace("\\", "/"), "; page image for image-capable models: " + png.replace("\\", "/")
+        if png else ""))
     print(text[:a.max_chars])
     if len(text) > a.max_chars:
         print("\n... truncated; read %s for the rest" % txt.replace("\\", "/"))

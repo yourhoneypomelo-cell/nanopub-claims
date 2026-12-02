@@ -31,7 +31,9 @@ python3 $S/np.py prepare                # defaults: --input /input --work /app/w
    files replace earlier rows; `{"id":"A7","delete":true}` removes one). Build again. When build prints
    `READY`, finish with a two-line summary: the outputs are already complete and verified, so do not open
    `result.json` or the exports to check them, and do not loop on wording. `READY*` means coverage of some
-   requested part could not be mapped: add assertions for it if you have none, otherwise stop.
+   requested part could not be mapped: add assertions for it if you have none, otherwise stop. "check meaning"
+   lines are optional; "style notes" never need a fix. The receipt shows the minutes since prepare — after
+   about 10, finish with what is saved.
 
 Quotes are matched on letters and digits only: spacing, line breaks, hyphenation, quote marks and broken PDF
 symbols (`¼` for `=`, `,` for `<`) do not need to be reproduced exactly, so never inspect raw characters.
@@ -110,7 +112,8 @@ e.g. `{"summary": "..."}`).
 - **Covered**: every key result, comparison, conclusion and stated limitation in the requested scope, from
   every requested block, including the key values of tables in that scope (one assertion per reported
   row/value that the text relies on, `evidence_type: table`) and worked examples or case-study numbers.
-  Skip aims, narrative, funding and boilerplate unless asked. A wide scope usually yields 25–60 assertions.
+  Skip aims, narrative, funding and boilerplate unless asked. A wide scope usually yields 25–60 assertions;
+  stop adding once every key result is covered rather than splitting minor details further.
 - **Minimal evidence**: the shortest clause or sentence that supports the whole assertion and contains every
   number in it. Two numbers from two sentences → two quotes. A table value → `evidence_type: table`, quote
   the row (and the header if needed; use `page N` to see columns).
@@ -123,6 +126,9 @@ If the paper does not report it, use `not_reported` with a `note` saying what yo
 paper does report — never estimate. Flag internal inconsistencies (e.g. a CI that does not contain its point
 estimate) in `note` and `unresolved` while reporting the printed values. `contradicted` needs a quote of what
 the paper actually says; `not_reported` means the paper is silent; `partially_supported` says which part fails.
+Quote the passage that decides the item — the one that states the asked value or the statement's key term
+(e.g. the sentence about the Fisher matrix, not a general sentence from the abstract) — and add a second quote
+when the decision needs two places.
 
 ## Special cases
 
