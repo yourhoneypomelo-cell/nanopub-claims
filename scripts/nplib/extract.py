@@ -572,10 +572,40 @@ def load_textlike(path, kind):
     pages, form_feed = [], "\f" in raw
     chunks = raw.split("\f") if form_feed else [raw]
     for pno, chunk in enumerate(chunks, 1):
-        blocks = [{"text": b} for b in re.split(r"\n\s*\n", chunk) if b.strip()]
+        blocks = []
+        for bi, b in enumerate(re.split(r"\n\s*\n", chunk)):
+            if not b.strip():
+                continue
+            lines = [l.strip() for l in b.splitlines() if l.strip()]
+            if pno == 1 and not blocks and all(len(l) < 200 for l in lines) and len(lines) <= 8:
+                # front matter: title, by-line, journal line stay separate
+                blocks.extend({"text": l, "line_heading": True} for l in lines)
+                continue
+            # heading lines and one-paragraph-per-line text become their own blocks
+            cur = []
+            for l in lines:
+                head = len(l) < 100 and not l.endswith((".", ",", ";", ":", "。", "，")) and (
+                    HEADING_RE.match(l) or re.match(r"^\d+(\.\d+)*\.?\s+\S", l) or CAPTION_RE.match(l)
+                    or re.match(r"^#{1,6}\s", l))
+                if head or (cur and len(cur[-1]) > 150 and cur[-1].endswith((".", "。", "?", "!"))):
+                    if cur:
+                        blocks.append({"text": "\n".join(cur)})
+                    cur = []
+                    if head:
+                        blocks.append({"text": re.sub(r"^#{1,6}\s+", "", l), "line_heading": True})
+                        continue
+                cur.append(l)
+            if cur:
+                blocks.append({"text": "\n".join(cur)})
         if len(blocks) <= 1 and chunk.count("\n") > 20:
             blocks = _lines_to_blocks(chunk)
-        pages.append({"page": pno, "blocks": _merge_blocks(blocks)})
+        merged = []
+        for b in blocks:
+            if b.get("line_heading"):
+                merged.append({"text": tn.dehyphenate(b["text"])})
+            else:
+                merged.extend(_merge_blocks([b]))
+        pages.append({"page": pno, "blocks": merged})
     return pages, {}, {"backend": "text" if kind == "text" else "markup-strip", "errors": [], "ocr": False,
                        "paged": form_feed}
 

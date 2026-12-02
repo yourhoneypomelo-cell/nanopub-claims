@@ -1,244 +1,474 @@
-"""Serialise checked claims as nanopublications (TriG), JSON-LD, JSONL and CSV. Stdlib only.
+"""Exports built from one quad model: nanopublication TriG, JSON-LD, CSV, a Markdown report and
+highlighted evidence pages.
 
-One nanopublication per supported or partially supported claim, following the nanopub schema
-(http://www.nanopub.org/nschema#): a head graph linking assertion, provenance and pubinfo graphs.
-Evidence is attached in the provenance graph with W3C Web Annotation TextQuoteSelector plus a page/paragraph
-locator, so a reader can find the exact words in the source file.
+Each nanopublication has the four standard graphs (http://www.nanopub.org/nschema#): Head, assertion
+(a subject-predicate-object triple plus the AIDA sentence), provenance (W3C Web Annotation quote and page
+selectors pointing at the source file or DOI) and pubinfo (creation, creator, license, confidence).
 """
 import csv
 import hashlib
 import io
 import json
+import os
 import re
+from urllib.parse import quote as urlquote
 
-NP_BASE = "https://w3id.org/np/local/"
-PREFIXES = {
+NS = {
     "np": "http://www.nanopub.org/nschema#",
-    "prov": "http://www.w3.org/ns/prov#",
-    "dct": "http://purl.org/dc/terms/",
+    "rdf": "http://www.w3.org/1999/02/22-rdf-syntax-ns#",
     "rdfs": "http://www.w3.org/2000/01/rdf-schema#",
     "xsd": "http://www.w3.org/2001/XMLSchema#",
+    "prov": "http://www.w3.org/ns/prov#",
+    "dct": "http://purl.org/dc/terms/",
     "oa": "http://www.w3.org/ns/oa#",
+    "npx": "http://purl.org/nanopub/x/",
+    "hycl": "http://purl.org/petapico/o/hycl#",
     "fabio": "http://purl.org/spar/fabio/",
     "bibo": "http://purl.org/ontology/bibo/",
-    "npx": "http://purl.org/nanopub/x/",
-    "schema": "https://schema.org/",
     "cito": "http://purl.org/spar/cito/",
-    "rel": "https://w3id.org/np/local/relation/",
-    "ent": "https://w3id.org/np/local/entity/",
-    "nps": "https://w3id.org/np/local/schema#",
-    "hycl": "http://purl.org/petapico/o/hycl#",
+    "schema": "https://schema.org/",
+    "npc": "https://w3id.org/nanopub-claims/schema#",
 }
-TOOL_IRI = "https://github.com/yourhoneypomelo-cell/nanopub-claims"
-LICENSE_IRI = "https://creativecommons.org/licenses/by/4.0/"
-AIDA_BASE = "http://purl.org/aida/"
+BASE = "https://w3id.org/nanopub-claims/"
+TOOL = "https://github.com/yourhoneypomelo-cell/nanopub-claims"
+LICENSE = "https://creativecommons.org/licenses/by/4.0/"
 
 
-def aida_iri(statement):
-    from urllib.parse import quote_plus
-    t = re.sub(r"\s+", " ", (statement or "").strip())
-    if not t.endswith("."):
-        t = t.rstrip(".;:,!? ") + "."
-    return "<%s%s>" % (AIDA_BASE, quote_plus(t, safe=""))
+def slug(s, n=48):
+    t = re.sub(r"[^0-9A-Za-z\u4e00-\u9fff]+", "-", str(s or "")).strip("-").lower()
+    return (t[:n].strip("-") or "x")
 
 
-def lit(s, lang=None, dtype=None):
-    s = "" if s is None else str(s)
-    s = s.replace("\\", "\\\\").replace('"', '\\"').replace("\n", "\\n").replace("\r", "\\r").replace("\t", "\\t")
-    out = '"%s"' % s
-    if dtype:
-        out += "^^xsd:" + dtype
-    elif lang:
-        out += "@" + lang
-    return out
+def np_iri(case_id, a):
+    h = hashlib.sha256(json.dumps([case_id, a["id"], a["text"], [e["quote"] for e in a["evidence"]]],
+                                  ensure_ascii=False).encode("utf-8")).hexdigest()[:12]
+    return "%s%s/%s-%s" % (BASE, slug(case_id, 60), a["id"], h)
 
 
-def iri(u):
-    u = str(u)
-    u = re.sub(r"[\s<>\"{}|\\^`]", lambda m: "%%%02X" % ord(m.group(0)), u)
-    return "<%s>" % u
+def entity_iri(case_id, label):
+    h = hashlib.sha1((label or "").encode("utf-8")).hexdigest()[:8]
+    return "%s%s/entity/%s-%s" % (BASE, slug(case_id, 60), slug(label, 40), h)
 
 
-def ent_iri(term):
-    slug = re.sub(r"[^0-9A-Za-z]+", "_", term or "x").strip("_").lower()[:60] or "x"
-    h = hashlib.sha1((term or "").encode("utf-8")).hexdigest()[:8]
-    return "ent:%s_%s" % (slug, h)
+def source_iri(src):
+    if src.get("doi"):
+        return "https://doi.org/" + src["doi"]
+    if src.get("arxiv_id"):
+        return "https://arxiv.org/abs/" + src["arxiv_id"]
+    return "urn:sha256:" + (src.get("sha256") or "unknown")
 
 
-def np_id(case_id, claim):
-    h = hashlib.sha256(json.dumps([case_id, claim["claim_id"], claim["statement"],
-                                   [e.get("span") for e in claim.get("evidence", [])]],
-                                  ensure_ascii=False).encode("utf-8")).hexdigest()[:16]
-    return ("%s%s/%s-%s" % (NP_BASE, re.sub(r"[^0-9A-Za-z_-]+", "_", str(case_id)), claim["claim_id"], h)).lower()
-
-
-def _lang(s):
+def lang_of(s):
     return "zh" if re.search("[\u4e00-\u9fff]", s or "") else "en"
 
 
-def trig(result, vocab, created):
-    lines = ["@prefix %s: <%s> ." % (k, v) for k, v in PREFIXES.items()]
-    lines.append("")
-    srcs = {s["source_id"]: s for s in result.get("sources", [])}
-    for c in result.get("claims", []):
-        if c.get("support_status") not in ("supported", "partially_supported"):
+# ---------------------------------------------------------------- quad model
+
+def I(u):
+    return ("iri", u)
+
+
+def L(v, lang=None, dt=None):
+    return ("lit", "" if v is None else str(v), lang, dt)
+
+
+def nanopub_quads(result, a, created, vocab):
+    case = result["case_id"]
+    npi = a["np_id"]
+    head, asr, prov, info = npi + "/Head", npi + "/assertion", npi + "/provenance", npi + "/pubinfo"
+    src = result["sources_by_id"].get(a["evidence"][0]["source_id"]) if a["evidence"] else None
+    src = src or (result["sources"][0] if result["sources"] else {})
+    siri = source_iri(src)
+    pdef = (vocab.get("predicates") or {}).get(a["predicate"]) or {}
+    pred = pdef.get("iri") or (vocab.get("base_iri", BASE + "predicate/") + a["predicate"])
+    s_iri, o_iri = entity_iri(case, a["subject"]), entity_iri(case, a["object"])
+    stmt = npi + "/statement"
+    q = []
+    q += [(head, npi, NS["rdf"] + "type", I(NS["np"] + "Nanopublication")),
+          (head, npi, NS["np"] + "hasAssertion", I(asr)),
+          (head, npi, NS["np"] + "hasProvenance", I(prov)),
+          (head, npi, NS["np"] + "hasPublicationInfo", I(info))]
+    lg = lang_of(a["text"])
+    q += [(asr, s_iri, pred, I(o_iri)),
+          (asr, s_iri, NS["rdfs"] + "label", L(a["subject"], lang_of(a["subject"]))),
+          (asr, o_iri, NS["rdfs"] + "label", L(a["object"], lang_of(a["object"]))),
+          (asr, stmt, NS["rdf"] + "type", I(NS["hycl"] + "AIDA-Sentence")),
+          (asr, stmt, NS["rdfs"] + "label", L(a["text"], lg)),
+          (asr, stmt, NS["rdf"] + "subject", I(s_iri)),
+          (asr, stmt, NS["rdf"] + "predicate", I(pred)),
+          (asr, stmt, NS["rdf"] + "object", I(o_iri))]
+    if a.get("relation_text"):
+        q.append((asr, stmt, NS["npc"] + "relationText", L(a["relation_text"], lang_of(a["relation_text"]))))
+    for k, v in (a.get("qualifiers") or {}).items():
+        q.append((asr, stmt, NS["npc"] + "qualifier", L("%s: %s" % (k, v), lang_of(str(v)))))
+    q += [(prov, asr, NS["prov"] + "wasDerivedFrom", I(siri)),
+          (prov, asr, NS["prov"] + "wasGeneratedBy", I(npi + "/activity")),
+          (prov, npi + "/activity", NS["rdf"] + "type", I(NS["prov"] + "Activity")),
+          (prov, npi + "/activity", NS["prov"] + "wasAssociatedWith", I(TOOL)),
+          (prov, npi + "/activity", NS["prov"] + "used", I("urn:sha256:" + (src.get("sha256") or "unknown"))),
+          (prov, asr, NS["npc"] + "evidenceType", L(a["evidence_type"])),
+          (prov, asr, NS["npc"] + "assertionKind", L(a["kind"]))]
+    for j, e in enumerate(a["evidence"], 1):
+        ann = "%s/evidence-%d" % (npi, j)
+        tgt, sel, frag = ann + "/target", ann + "/quote", ann + "/page"
+        q += [(prov, ann, NS["rdf"] + "type", I(NS["oa"] + "Annotation")),
+              (prov, ann, NS["oa"] + "hasBody", I(asr)),
+              (prov, ann, NS["oa"] + "motivatedBy", I(NS["oa"] + "describing")),
+              (prov, ann, NS["oa"] + "hasTarget", I(tgt)),
+              (prov, tgt, NS["oa"] + "hasSource", I(siri)),
+              (prov, tgt, NS["oa"] + "hasSelector", I(sel)),
+              (prov, tgt, NS["oa"] + "hasSelector", I(frag)),
+              (prov, sel, NS["rdf"] + "type", I(NS["oa"] + "TextQuoteSelector")),
+              (prov, sel, NS["oa"] + "exact", L(e["quote"], lang_of(e["quote"])))]
+        if e.get("prefix"):
+            q.append((prov, sel, NS["oa"] + "prefix", L(e["prefix"], lang_of(e["prefix"]))))
+        if e.get("suffix"):
+            q.append((prov, sel, NS["oa"] + "suffix", L(e["suffix"], lang_of(e["suffix"]))))
+        q += [(prov, frag, NS["rdf"] + "type", I(NS["oa"] + "FragmentSelector")),
+              (prov, frag, NS["dct"] + "conformsTo", I("http://tools.ietf.org/rfc/rfc3778")),
+              (prov, frag, NS["rdf"] + "value", L("page=%d" % e["page"])),
+              (prov, ann, NS["npc"] + "paragraphId", L(e["pid"])),
+              (prov, ann, NS["npc"] + "page", L(e["page"], dt=NS["xsd"] + "integer")),
+              (prov, ann, NS["npc"] + "matchType", L(e["match"]))]
+        if e.get("page_label"):
+            q.append((prov, ann, NS["npc"] + "printedPage", L(e["page_label"])))
+        if e.get("section"):
+            q.append((prov, ann, NS["npc"] + "section", L(e["section"], lang_of(e["section"]))))
+    q += _source_quads(prov, src)
+    q += [(info, npi, NS["dct"] + "created", L(created, dt=NS["xsd"] + "dateTime")),
+          (info, npi, NS["dct"] + "creator", I(TOOL)),
+          (info, npi, NS["dct"] + "license", I(LICENSE)),
+          (info, npi, NS["rdfs"] + "label", L(a["text"], lg)),
+          (info, npi, NS["npx"] + "introduces", I(stmt)),
+          (info, npi, NS["npx"] + "hasNanopubType", I(NS["hycl"] + "AIDA-Sentence")),
+          (info, npi, NS["npc"] + "confidence", L(a["confidence"], dt=NS["xsd"] + "decimal")),
+          (info, npi, NS["npc"] + "confidenceBasis", L(a["confidence_basis"])),
+          (info, npi, NS["npc"] + "caseId", L(case)),
+          (info, npi, NS["npc"] + "localId", L(a["id"])),
+          (info, npi, NS["rdfs"] + "comment", L("Generated by the nanopub-claims Skill from the quoted source; "
+                                               "not yet reviewed or published to a nanopublication server."))]
+    return q
+
+
+def _source_quads(g, src):
+    siri = source_iri(src)
+    q = [(g, siri, NS["rdf"] + "type", I(NS["fabio"] + ("JournalArticle" if src.get("doi") else "Work")))]
+    if src.get("title"):
+        q.append((g, siri, NS["dct"] + "title", L(src["title"], lang_of(src["title"]))))
+    for au in src.get("authors") or []:
+        q.append((g, siri, NS["dct"] + "creator", L(au, lang_of(au))))
+    if src.get("year"):
+        q.append((g, siri, NS["dct"] + "issued", L(src["year"], dt=NS["xsd"] + "gYear")))
+    if src.get("doi"):
+        q.append((g, siri, NS["bibo"] + "doi", L(src["doi"])))
+    if src.get("venue"):
+        q.append((g, siri, NS["dct"] + "isPartOf", L(src["venue"], lang_of(src["venue"]))))
+    if src.get("version"):
+        q.append((g, siri, NS["schema"] + "version", L(src["version"])))
+    if src.get("sha256"):
+        q.append((g, siri, NS["npc"] + "fileSha256", L(src["sha256"])))
+    return q
+
+
+def _term(t):
+    if t[0] == "iri":
+        return "<%s>" % re.sub(r"[\s<>\"{}|\\^`]", lambda m: "%%%02X" % ord(m.group(0)), t[1])
+    v = t[1].replace("\\", "\\\\").replace('"', '\\"').replace("\n", "\\n").replace("\r", "\\r").replace("\t", "\\t")
+    out = '"%s"' % v
+    if t[3]:
+        out += "^^<%s>" % t[3]
+    elif t[2]:
+        out += "@" + t[2]
+    return out
+
+
+def _short(u):
+    for p, ns in NS.items():
+        if u.startswith(ns) and re.fullmatch(r"[A-Za-z][A-Za-z0-9_-]*", u[len(ns):]):
+            return "%s:%s" % (p, u[len(ns):])
+    return _term(I(u))
+
+
+def trig(quads):
+    out = ["@prefix %s: <%s> ." % (p, ns) for p, ns in NS.items()] + [""]
+    graphs = {}
+    for g, s, p, o in quads:
+        graphs.setdefault(g, []).append((s, p, o))
+    for g, triples in graphs.items():
+        out.append("%s {" % _term(I(g)))
+        for s, p, o in triples:
+            obj = _short(o[1]) if o[0] == "iri" else _term(o)
+            out.append("  %s %s %s ." % (_short(s), "a" if p == NS["rdf"] + "type" else _short(p), obj))
+        out.append("}")
+        out.append("")
+    return "\n".join(out)
+
+
+def jsonld(quads):
+    graphs = {}
+    for g, s, p, o in quads:
+        node = graphs.setdefault(g, {}).setdefault(s, {"@id": s})
+        if p == NS["rdf"] + "type":
+            node.setdefault("@type", []).append(o[1])
             continue
-        base = np_id(result.get("case_id"), c)
-        npi, head, asr, prov, info = (iri(base), iri(base + "/Head"), iri(base + "/assertion"),
-                                      iri(base + "/provenance"), iri(base + "/pubinfo"))
-        claim_iri = iri(base + "/claim")
-        rel = c.get("relation") or "other"
-        rel_iri = (vocab["relation_types"].get(rel) or {}).get("iri")
-        pred = iri(rel_iri) if rel_iri else "rel:" + rel
-        s_iri, o_iri = ent_iri(c.get("subject")), ent_iri(c.get("object"))
-        lines += ["%s {" % head,
-                  "  %s a np:Nanopublication ;" % npi,
-                  "    np:hasAssertion %s ;" % asr,
-                  "    np:hasProvenance %s ;" % prov,
-                  "    np:hasPublicationInfo %s ." % info,
-                  "}", ""]
-        a = ["%s {" % asr,
-             "  %s %s %s ." % (s_iri, pred, o_iri),
-             "  %s rdfs:label %s ." % (s_iri, lit(c.get("subject"), _lang(c.get("subject")))),
-             "  %s rdfs:label %s ." % (o_iri, lit(c.get("object"), _lang(c.get("object")))),
-             "  %s npx:asSentence %s ." % (asr, aida_iri(c.get("statement"))),
-             "  %s a hycl:AIDA-Sentence ." % aida_iri(c.get("statement")),
-             "  %s a hycl:Statement ; rdfs:label %s ;" % (claim_iri, lit(c.get("statement"), _lang(c.get("statement")))),
-             "    nps:subject %s ; nps:predicate %s ; nps:object %s ;" % (s_iri, pred, o_iri),
-             "    nps:relationType %s ; nps:claimType %s ; nps:certainty %s ." % (
-                 lit(rel), lit(c.get("claim_type")), lit(c.get("certainty")))]
-        for q in c.get("qualifiers") or []:
-            a.append("  %s nps:qualifier [ nps:qualifierType %s ; rdfs:label %s ] ." % (
-                claim_iri, lit(q.get("type")), lit(q.get("value"), _lang(q.get("value")))))
-        a += ["}", ""]
-        lines += a
-        p = ["%s {" % prov]
-        for e in c.get("evidence") or []:
-            if e.get("match") not in ("exact", "fuzzy"):
-                continue
-            src = srcs.get(e.get("source_id")) or {}
-            src_iri = iri(src.get("iri") or "urn:unknown-source")
-            ev = iri(base + "/evidence-" + str(e.get("evidence_id")))
-            p += ["  %s prov:wasDerivedFrom %s ." % (asr, src_iri),
-                  "  %s cito:%s %s ." % (claim_iri, "isSupportedBy" if e.get("stance") != "contradicts" else
-                                         "isDisputedBy", ev),
-                  "  %s a oa:Annotation ; oa:hasBody %s ; oa:hasTarget [ oa:hasSource %s ; oa:hasSelector [ a oa:TextQuoteSelector ;"
-                  " oa:exact %s ] ] ;" % (ev, claim_iri, src_iri, lit(e.get("span"), _lang(e.get("span")))),
-                  "    nps:page %s ; nps:paragraphId %s ; nps:section %s ;" % (
-                      lit(e.get("page"), dtype="integer") if e.get("page") else lit(""), lit(e.get("pid")),
-                      lit(e.get("section") or "")),
-                  "    nps:evidenceType %s ; nps:matchType %s ; nps:matchSimilarity %s ." % (
-                      lit(e.get("evidence_type")), lit(e.get("match")),
-                      lit(e.get("similarity") if e.get("similarity") is not None else 0, dtype="decimal"))]
-        p += ["  %s prov:wasGeneratedBy %s ." % (asr, iri(base + "/activity")),
-              "  %s a prov:Activity ; prov:wasAssociatedWith %s ." % (iri(base + "/activity"), iri(TOOL_IRI)),
-              "  %s a prov:SoftwareAgent ." % iri(TOOL_IRI),
-              "  %s nps:supportStatus %s ; nps:confidence %s ." % (
-            claim_iri, lit(c.get("support_status")), lit(c.get("confidence") if c.get("confidence") is not None
-                                                        else 0, dtype="decimal")), "}", ""]
-        lines += p
-        lines += ["%s {" % info,
-                  "  %s dct:created %s ;" % (npi, lit(created, dtype="dateTime")),
-                  "    rdfs:label %s ;" % lit(c.get("statement"), _lang(c.get("statement"))),
-                  "    npx:hasNanopubType hycl:AIDA-Sentence ;",
-                  "    dct:creator %s ; dct:license %s ;" % (iri(TOOL_IRI), iri(LICENSE_IRI)),
-                  "    npx:introduces %s ;" % claim_iri,
-                  "    rdfs:comment %s ;" % lit("nanopub-claims skill (automated extraction, unreviewed)"),
-                  "    dct:source %s ;" % iri((srcs.get((c.get("evidence") or [{}])[0].get("source_id")) or {})
-                                             .get("iri") or "urn:unknown-source"),
-                  "    nps:caseId %s ; nps:claimId %s ." % (lit(result.get("case_id")), lit(c.get("claim_id")))]
-        for s in result.get("sources", []):
-            si = iri(s.get("iri") or "urn:unknown-source")
-            md = s.get("metadata") or {}
-            lines.append("  %s a fabio:ScholarlyWork ;" % si)
-            if md.get("title"):
-                lines.append("    dct:title %s ;" % lit(md["title"], _lang(md["title"])))
-            for au in md.get("authors") or []:
-                lines.append("    dct:creator %s ;" % lit(au))
-            if md.get("year"):
-                lines.append("    dct:issued %s ;" % lit(md["year"], dtype="gYear"))
-            if md.get("doi"):
-                lines.append("    bibo:doi %s ;" % lit(md["doi"]))
-            if md.get("version"):
-                lines.append("    schema:version %s ;" % lit(md["version"]))
-            lines.append("    nps:sha256 %s ." % lit(s.get("sha256")))
-        lines += ["}", ""]
-    return "\n".join(lines)
+        if o[0] == "iri":
+            val = {"@id": o[1]}
+        else:
+            val = {"@value": o[1]}
+            if o[3]:
+                val["@type"] = o[3]
+            elif o[2]:
+                val["@language"] = o[2]
+        node.setdefault(p, []).append(val)
+    return [{"@id": g, "@graph": list(nodes.values())} for g, nodes in graphs.items()]
 
 
-def jsonld(result, vocab):
-    ctx = dict(PREFIXES)
-    ctx.update({"statement": "rdfs:label", "evidence": "cito:isSupportedBy", "exact": "oa:exact"})
-    graph = []
-    for c in result.get("claims", []):
-        graph.append({
-            "@id": np_id(result.get("case_id"), c) + "#claim", "@type": "npx:Assertion",
-            "statement": c.get("statement"), "nps:subject": c.get("subject"), "nps:relationType": c.get("relation"),
-            "nps:object": c.get("object"), "nps:claimType": c.get("claim_type"), "nps:certainty": c.get("certainty"),
-            "nps:supportStatus": c.get("support_status"), "nps:confidence": c.get("confidence"),
-            "evidence": [{"@type": "oa:Annotation", "exact": e.get("span"), "nps:page": e.get("page"),
-                          "nps:paragraphId": e.get("pid"), "nps:evidenceType": e.get("evidence_type"),
-                          "nps:matchType": e.get("match")} for e in c.get("evidence") or []],
-        })
-    return {"@context": ctx, "@graph": graph}
+def check_trig(text):
+    """Parse with rdflib when it is installed; otherwise a structural check. Returns (ok, detail)."""
+    try:
+        import rdflib
+    except ImportError:
+        depth, ok = 0, True
+        for line in text.splitlines():
+            if line.endswith("{"):
+                depth += 1
+            elif line == "}":
+                depth -= 1
+            ok = ok and depth >= 0
+        return ok and depth == 0, "structural check only (rdflib not installed)"
+    try:
+        ds = rdflib.Dataset() if hasattr(rdflib, "Dataset") else rdflib.ConjunctiveGraph()
+        ds.parse(data=text, format="trig")
+        n = sum(1 for _ in ds.quads((None, None, None, None)))
+        return True, "rdflib %s parsed %d quads" % (rdflib.__version__, n)
+    except Exception as e:
+        return False, "rdflib parse error: %s" % str(e)[:300]
 
 
-CSV_COLS = ["claim_id", "statement", "subject", "relation", "object", "claim_type", "certainty", "support_status",
-            "confidence", "source_id", "page", "paragraph_id", "match", "evidence_type", "evidence_span",
-            "quality_errors", "quality_warnings"]
+# ---------------------------------------------------------------- CSV and report
+
+CSV_COLS = ["id", "np_id", "assertion", "subject", "predicate", "object", "qualifiers", "kind", "certainty",
+            "evidence_type", "evidence_quote", "source_id", "page", "page_label", "section", "paragraph", "start",
+            "end", "match", "confidence", "check_status", "issues"]
 
 
-def csv_text(result):
+def csv_text(assertions):
     buf = io.StringIO()
     w = csv.writer(buf)
     w.writerow(CSV_COLS)
-    for c in result.get("claims", []):
-        evs = c.get("evidence") or [{}]
-        errs = ";".join(i["code"] for i in c.get("quality_issues", []) if i["severity"] == "error")
-        warns = ";".join(i["code"] for i in c.get("quality_issues", []) if i["severity"] == "warn")
-        for e in evs:
-            w.writerow([c.get("claim_id"), c.get("statement"), c.get("subject"), c.get("relation"), c.get("object"),
-                        c.get("claim_type"), c.get("certainty"), c.get("support_status"), c.get("confidence"),
-                        e.get("source_id"), e.get("page"), e.get("pid"), e.get("match"), e.get("evidence_type"),
-                        e.get("span"), errs, warns])
+    for a in assertions:
+        for e in a["evidence"] or [{}]:
+            w.writerow([a["id"], a.get("np_id"), a["text"], a["subject"], a["predicate"], a["object"],
+                        "; ".join("%s: %s" % kv for kv in (a.get("qualifiers") or {}).items()), a["kind"],
+                        a["certainty"], a["evidence_type"], e.get("quote"), e.get("source_id"), e.get("page"),
+                        e.get("page_label"), e.get("section"), e.get("pid"), e.get("start"), e.get("end"),
+                        e.get("match"), a["confidence"], a["check_status"],
+                        "; ".join(i["code"] for i in a["issues"])])
     return buf.getvalue()
 
 
-def parse_check_trig(text):
-    """Minimal syntax check without rdflib: balanced braces, every graph line ends properly."""
-    problems = []
-    depth = 0
-    in_str = False
-    esc = False
-    for i, ch in enumerate(text):
-        if in_str:
-            if esc:
-                esc = False
-            elif ch == "\\":
-                esc = True
-            elif ch == '"':
-                in_str = False
-            continue
-        if ch == '"':
-            in_str = True
-        elif ch == "{":
-            depth += 1
-        elif ch == "}":
-            depth -= 1
-            if depth < 0:
-                problems.append("unbalanced } at %d" % i)
-                depth = 0
-    if in_str:
-        problems.append("unterminated string literal")
-    if depth:
-        problems.append("unclosed graph block")
+def _md(s, n=None):
+    s = re.sub(r"\s+", " ", str(s if s is not None else "")).replace("|", "\\|")
+    return s if not n or len(s) <= n else s[:n - 1] + "…"
+
+
+def _loc(e):
+    if not e:
+        return ""
+    lab = " (printed %s)" % e["page_label"] if e.get("page_label") else ""
+    return "p.%s%s, %s, %s" % (e["page"], lab, _md(e.get("section") or "", 40), e["pid"].split(":")[-1])
+
+
+def report_md(res):
+    src = res["sources"][0] if res["sources"] else {}
+    L_ = ["# %s — evidence-bound result" % res["case_id"], "",
+          "Status: **%s** — %s" % (res["status"], res.get("status_reason") or ""), "",
+          "## Source", ""]
+    for s in res["sources"]:
+        L_.append("- **%s** %s" % (s["source_id"], _md(s.get("title") or s.get("file"))))
+        L_.append("  - authors: %s" % _md("; ".join(s.get("authors") or []) or "not detected"))
+        L_.append("  - year: %s · DOI: %s · venue: %s · version: %s" % (
+            s.get("year"), s.get("doi") or "—", _md(s.get("venue") or "—", 80), _md(s.get("version") or "—", 80)))
+        L_.append("  - file: %s · %s pages · sha256 `%s`" % (s.get("file"), s.get("pages"), (s.get("sha256") or "")[:16]))
+        if s.get("found_at"):
+            L_.append("  - metadata found at: " + "; ".join("%s ← %s" % (k, _md(v, 70)) for k, v in s["found_at"].items()))
+    cov = res.get("coverage") or []
+    if cov:
+        L_ += ["", "## Requested scope coverage", "", "| Block | Pages | Assertions with evidence there |", "|-|-|-|"]
+        for c in cov:
+            L_.append("| %s | %s | %d %s |" % (_md(c["label"], 60), ",".join(map(str, c["pages"])) or "—", c["count"],
+                                               "" if c["count"] else "**(gap)**"))
+    if res["assertions"]:
+        L_ += ["", "## Assertions (%d)" % len(res["assertions"]), "",
+               "| ID | Assertion | Subject — predicate — object | Evidence (verbatim) | Location | Conf. |",
+               "|-|-|-|-|-|-|"]
+        for a in res["assertions"]:
+            e = a["evidence"][0] if a["evidence"] else None
+            L_.append("| %s | %s | %s — *%s* — %s | %s | %s | %s |" % (
+                a["id"], _md(a["text"], 220), _md(a["subject"], 50), a["predicate"], _md(a["object"], 60),
+                _md(e["quote"] if e else "(not located)", 200), _loc(e), a["confidence"]))
+    if res["answers"]:
+        L_ += ["", "## Answers (%d)" % len(res["answers"]), "", "| ID | Question | Answer | Status | Evidence | Location |",
+               "|-|-|-|-|-|-|"]
+        for r in res["answers"]:
+            e = r["evidence"][0] if r["evidence"] else None
+            L_.append("| %s | %s | %s | %s | %s | %s |" % (r["id"], _md(r.get("question"), 80), _md(r["answer"], 160),
+                                                           r["status"], _md(e["quote"] if e else "—", 160), _loc(e)))
+    if res["verdicts"]:
+        L_ += ["", "## Verdicts (%d)" % len(res["verdicts"]), "", "| ID | Statement | Verdict | Explanation | Evidence | Location |",
+               "|-|-|-|-|-|-|"]
+        for r in res["verdicts"]:
+            e = r["evidence"][0] if r["evidence"] else None
+            L_.append("| %s | %s | %s | %s | %s | %s |" % (r["id"], _md(r.get("statement"), 100), r["verdict"],
+                                                           _md(r.get("explanation"), 140), _md(e["quote"] if e else "—", 140),
+                                                           _loc(e)))
+    if res["uncertain"]:
+        L_ += ["", "## Not reported, uncertain or unresolved", ""]
+        L_ += ["- %s%s" % ("**%s** " % u["item"] if u.get("item") else "", _md(u["text"], 300)) for u in res["uncertain"]]
+    issues = [(x["id"], i) for x in res["assertions"] + res["answers"] + res["verdicts"] for i in x["issues"]]
+    if issues:
+        L_ += ["", "## Quality-check findings", "", "| Item | Code | Severity | Message |", "|-|-|-|-|"]
+        L_ += ["| %s | %s | %s | %s |" % (iid, i["code"], i["severity"], _md(i["message"], 200)) for iid, i in issues[:120]]
+    if res.get("limitations"):
+        L_ += ["", "## Limitations", ""] + ["- " + _md(x, 300) for x in res["limitations"]]
+    L_ += ["", "## Files", ""] + ["- `%s`: %s" % (k, v) for k, v in (res.get("exports") or {}).items()]
+    L_ += ["", "_Generated by nanopub-claims %s; quotes and page numbers are machine-located in the source "
+                "file, assertions are the reading agent's._" % res.get("version", "")]
+    return "\n".join(L_) + "\n"
+
+
+# ---------------------------------------------------------------- highlighted pages
+
+def highlight_pages(sources_by_id, items, out_dir, max_pages=12):
+    """Draw every located quote on its PDF page and save PNGs. Adds 'highlight' and 'rects' to evidence."""
     try:
-        import rdflib  # optional
-        g = rdflib.ConjunctiveGraph()
-        g.parse(data=text, format="trig")
-        return problems, len(g)
+        import fitz
     except ImportError:
-        return problems, None
-    except Exception as e:
-        problems.append("rdflib parse error: %s" % str(e)[:300])
-        return problems, None
+        return [], "PyMuPDF not installed; no page images"
+    by_page = {}
+    for it in items:
+        for e in it["evidence"]:
+            by_page.setdefault((e["source_id"], e["page"]), []).append((it["id"], e))
+    written = []
+    os.makedirs(out_dir, exist_ok=True)
+    for old in os.listdir(out_dir):
+        if old.endswith(".png"):
+            try:
+                os.remove(os.path.join(out_dir, old))
+            except OSError:
+                pass
+    for (sid, page), evs in sorted(by_page.items())[:max_pages]:
+        src = sources_by_id.get(sid) or {}
+        path = src.get("path")
+        if not path or not path.lower().endswith(".pdf") or not os.path.isfile(path):
+            continue
+        try:
+            doc = fitz.open(path)
+            pg = doc[page - 1]
+            for iid, e in evs:
+                rects = _search(pg, e["quote"])
+                if not rects:
+                    continue
+                for r in rects:
+                    an = pg.add_highlight_annot(r)
+                    an.set_colors(stroke=(1, 0.85, 0.1))
+                    an.update()
+                r0 = rects[0]
+                pg.insert_text(fitz.Point(max(2, r0.x0 - 1), max(8, r0.y0 - 1.5)), iid, fontsize=6.5,
+                               color=(0.8, 0, 0))
+                e["rects"] = [[round(r.x0, 1), round(r.y0, 1), round(r.x1, 1), round(r.y1, 1)] for r in rects[:12]]
+            name = "%s-page-%03d.png" % (sid, page)
+            pg.get_pixmap(matrix=fitz.Matrix(1.35, 1.35), annots=True).save(os.path.join(out_dir, name))
+            doc.close()
+            for iid, e in evs:
+                e["highlight"] = "evidence/" + name
+            written.append(name)
+        except Exception as ex:  # rendering is optional
+            written.append("error p%d: %s" % (page, str(ex)[:80]))
+    return written, None
+
+
+def _compact(s):
+    return re.sub(r"[^0-9a-z\u3400-\u9fff]+", "", s.lower())
+
+
+def _word_rects(pg, quote):
+    """Align the quote with the page's words (letters and digits only, hyphenated line ends joined) and
+    return one rectangle per line of the matched words."""
+    import fitz
+    words = pg.get_text("words")
+    if not words:
+        return []
+    comp, owner = [], []
+    for i, w in enumerate(words):
+        c = _compact(w[4])
+        comp.append(c)
+        owner += [i] * len(c)
+    text = "".join(comp)
+    q = _compact(quote)
+    if len(q) < 4:
+        return []
+    spans = []
+    pos = text.find(q)
+    if pos >= 0:
+        spans.append((owner[pos], owner[pos + len(q) - 1]))
+    else:
+        # the quote may jump a column or carry different dashes: align it in chunks of a few words
+        toks = [t for t in quote.split() if _compact(t)]
+        size = 5 if not re.search("[\u4e00-\u9fff]", quote) else 1
+        if size == 1:
+            toks = [q[i:i + 12] for i in range(0, len(q), 12)]
+        start = 0
+        for i in range(0, len(toks), size):
+            c = _compact(" ".join(toks[i:i + size]))
+            if len(c) < 4:
+                continue
+            p = text.find(c, start)
+            if p < 0:
+                p = text.find(c)
+            if p >= 0:
+                spans.append((owner[p], owner[p + len(c) - 1]))
+                start = p + len(c)
+        covered = sum(len(_compact(" ".join(toks[i:i + size]))) for i in range(0, len(toks), size))
+        if not spans or covered == 0:
+            return []
+    lines = {}
+    for a, b in spans:
+        for w in words[a:b + 1]:
+            key = (w[5], w[6])
+            r = fitz.Rect(w[:4])
+            lines[key] = lines[key] | r if key in lines else r
+    return list(lines.values())
+
+
+def _search(pg, quote):
+    q = re.sub(r"\s+", " ", quote).strip()
+    if not q:
+        return []
+    try:
+        rects = _word_rects(pg, q)
+        if rects:
+            return rects[:20]
+    except Exception:
+        pass
+    tries = [q] if len(q) <= 160 else []
+    words = q.split(" ")
+    if len(words) > 6:
+        tries += [" ".join(words[:8]), " ".join(words[-6:])]
+    else:
+        tries.append(q[:60])
+    out = []
+    for t in tries:
+        try:
+            hits = pg.search_for(t)
+        except Exception:
+            hits = []
+        if hits:
+            out += hits
+            if t == q:
+                break
+    if len(tries) > 1 and out and not any(t == q for t in tries[:1] if len(q) <= 160):
+        # first and last words found: cover the lines between them
+        ys = sorted(out, key=lambda r: (r.y0, r.x0))
+        out = ys
+    return out[:20]

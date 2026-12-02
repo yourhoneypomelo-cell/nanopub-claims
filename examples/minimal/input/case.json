@@ -1,0 +1,21 @@
+{
+ "case_id": "EXAMPLE-split-shade",
+ "task_type": "assertion_decomposition",
+ "material": {"file": "paper.txt"},
+ "scope": "the Abstract and the Results",
+ "output_contract": {
+  "type": "object",
+  "required": ["case_id", "source", "nanopublications", "status", "unresolved"],
+  "properties": {
+   "case_id": {"type": "string"},
+   "source": {"type": "object", "properties": {"title": {}, "authors": {}, "year": {}, "doi": {}, "version": {}}},
+   "nanopublications": {"type": "array", "items": {"type": "object", "properties": {
+     "np_id": {},
+     "assertion": {"type": "object", "properties": {"text": {}, "subject": {}, "predicate": {}, "object": {}, "qualifiers": {}}},
+     "provenance": {"type": "object", "properties": {"evidence_quote": {}, "page": {}, "section": {}, "evidence_type": {}}},
+     "pubinfo": {"type": "object", "properties": {"confidence": {}, "confidence_basis": {}}}}}},
+   "status": {"type": "string", "enum": ["success", "partial", "cannot_determine", "refused"]},
+   "unresolved": {"type": "array"}
+  }
+ }
+}

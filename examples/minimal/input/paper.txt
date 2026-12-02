@@ -1,0 +1,21 @@
+Effects of a Shade Canopy on Soil Moisture in Experimental Vineyard Plots
+Ana Ribeiro, Tomas Lindqvist and Mei Chen
+Journal of Synthetic Agronomy 12(3): 45-52, 2024. doi:10.9999/jsa.2024.0045
+SYNTHETIC EXAMPLE: this text was written for the skill's self-test; it is not a real study.
+
+Abstract
+We tested whether a 40% shade canopy changes soil moisture in 24 vineyard plots over one summer. Shaded plots retained 18.4% more volumetric soil moisture than open plots at 10 cm depth. The effect was not detected at 30 cm depth. Shading may therefore reduce irrigation demand in hot, dry summers.
+
+1. Introduction
+Earlier field trials reported that partial shading lowers leaf temperature by 2 to 3 degrees Celsius [4]. Whether shading also conserves soil water has not been tested in vineyards.
+
+2. Methods
+Twenty-four plots were assigned at random to shade (n = 12) or open (n = 12) treatment. Soil moisture was measured weekly with time-domain reflectometry probes at 10 cm and 30 cm depth from June to August.
+
+3. Results
+Mean volumetric soil moisture at 10 cm was 21.9% in shaded plots and 18.5% in open plots (p = 0.004), a relative difference of 18.4%. At 30 cm depth the difference between treatments was not significant (p = 0.41). Grape yield did not differ between shaded and open plots.
+Table 1. Soil moisture by treatment and depth (%)
+Shade 10 cm 21.9 | Open 10 cm 18.5 | Shade 30 cm 24.1 | Open 30 cm 23.8
+
+4. Discussion
+The moisture gain was confined to the topsoil, which suggests that shading mainly reduces surface evaporation. Because only one summer was observed, the effect in wetter years remains unknown.
