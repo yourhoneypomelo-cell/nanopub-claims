@@ -610,7 +610,7 @@ def build_document(source_id, path, workdir):
                 kind = "fragment"
             n += 1
             para = {"pid": "%s:p%d.%d" % (source_id, p["page"], n), "page": p["page"], "n": n, "kind": kind,
-                    "section": section, "text": text}
+                    "section": section or "front matter", "text": text}
             if b.get("bbox"):
                 para["bbox"] = b["bbox"]
             if b.get("size"):
