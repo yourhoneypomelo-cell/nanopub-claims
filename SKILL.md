@@ -224,7 +224,8 @@ Allowed values (full list in `resources/vocab.json`):
 | `evidence/*.png` | the PDF page region of each exact quote, highlighted, for visual checking |
 
 `support_status`, `confidence`, page numbers and run status are computed by the checks, not taken from you.
-Rule codes are explained in `docs/QUALITY_RULES.md`, fields in `docs/FIELDS.md`.
+Rule codes are explained in `docs/QUALITY_RULES.md`, fields in `docs/FIELDS.md`, the measured gain over a
+base agent in `docs/GAIN.md`, and what is checked versus what needs a reader in `docs/MACHINE_VS_HUMAN.md`.
 
 ## When something goes wrong
 
