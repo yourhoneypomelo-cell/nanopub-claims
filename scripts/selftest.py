@@ -158,7 +158,34 @@ def main():
         check("unreadable draft is reported and earlier drafts are kept",
               "DRAFT NOT READ draft-03.json" in receipt and "1 assertions" in receipt, receipt[:300])
 
-        # 5. contract parsing helpers
+        # 5. metadata/unresolved-only draft note suppression, table discovery, and contradicted verdict export
+        tbl = case_dir(tmp, "tbl", {
+            "case_id": "EX-tbl", "material": {"file": "paper.txt"},
+            "scope": "Results",
+            "assertions_to_check": [{"id": "C1", "text": "The effect size was 0.50."}]},
+            {"paper.txt": "Results\nTable 4 Summary of outcomes.\nThe effect size was 0.32 in group A.\n"})
+        work, out = os.path.join(tmp, "tbl", "work"), os.path.join(tmp, "tbl", "out")
+        brief = run(["prepare", "--input", tbl, "--work", work, "--output", out])
+        check("prepare surfaces tables in scope", "tables in scope" in brief and "Table 4 (p.1)" in brief, brief[:400])
+        write_draft(work, "draft-01.json", {"verdicts": [
+            {"id": "C1", "verdict": "contradicted", "explanation": "The paper reports 0.32, not 0.50.",
+             "quote": "The effect size was 0.32 in group A."}]})
+        write_draft(work, "draft-02.json", {"unresolved": ["Minor caption detail omitted"]})
+        receipt = run(["build", "--work", work, "--output", out])
+        check("unresolved-only draft emits no missing-rows warning",
+              "no assertions/answers/verdicts found" not in receipt, receipt[:400])
+        trig = open(os.path.join(out, "nanopubs.trig"), encoding="utf-8").read()
+        check("contradicted verdict with explanation exports to TriG",
+              "a np:Nanopublication" in trig and "0.32" in trig, trig[:300])
+        write_draft(work, "draft-03.json", {"verdicts": [
+            {"id": "C1", "verdict": "contradicted", "explanation": "The paper reports 0.32, not 0.50.",
+             "corrected": "The effect size was 0.99 in group A.",
+             "quote": "The effect size was 0.32 in group A."}]})
+        receipt = run(["build", "--work", work, "--output", out])
+        check("contradicted corrected numeric mismatch is caught",
+              "E_NUMBER_NOT_IN_EVIDENCE" in receipt, receipt[:400])
+
+        # 6. contract parsing helpers
         f, schema, _ = contract.parse_contract(["case_id", "claims", "sources", "run_status"])
         roles = {n: contract.role_of(n) for n, _ in f}
         check("list contract roles", roles == {"case_id": "case_id", "claims": "assertions", "sources": "source",

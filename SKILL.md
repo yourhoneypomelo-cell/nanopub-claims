@@ -23,7 +23,8 @@ python3 $S/np.py prepare                # defaults: --input /input --work /app/w
 2. **Read** the file it names: `/app/work/scope.md` (only the requested blocks) or `/app/work/paper.md`
    (whole paper, no references). Each line is one paragraph: `[p4.3] text` = PDF page 4, paragraph 3.
    `python3 $S/np.py find "phrase"` lists matching paragraphs; `python3 $S/np.py page 6` prints a page
-   with table columns kept. Read the case's `task.md` only if prepare reports a missing constraint.
+   with table columns kept (always run `page N` for tables listed by prepare instead of guessing collapsed
+   columns). Read the case's `task.md` only if prepare reports a missing constraint.
 3. **Write** `/app/work/draft-01.json` (format below) and run `python3 $S/np.py build`. For a wide scope,
    write one draft file per requested block (draft-01, draft-02, …), at most ~15 rows each, and build after
    each so a result is always saved. Make the first build within about six tool calls.

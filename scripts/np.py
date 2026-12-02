@@ -166,6 +166,28 @@ def _fmt_contract(oc):
     return "; ".join(parts) or "(none given: build writes the standard fields)"
 
 
+def _scoped_tables(sources, blocks):
+    if not sources:
+        return []
+    wanted = {pid for b in (blocks or []) for pid in (b.get("pids") or [])}
+    out, seen = [], set()
+    for d in sources[:1]:
+        for p in d.get("paragraphs") or []:
+            if p.get("kind") == "reference":
+                continue
+            if wanted and p.get("pid") not in wanted:
+                continue
+            m = re.match(r"^\s*(Table|Tab\.|表)\s*([A-Z]?\d+[A-Za-z]?)\b", p.get("text") or "", re.I)
+            if not m:
+                continue
+            lbl = "%s %s" % ("表" if m.group(1) == "表" else "Table", m.group(2))
+            key = (lbl.lower(), p.get("page"))
+            if key not in seen:
+                seen.add(key)
+                out.append("%s (p.%d)" % (lbl, p["page"]))
+    return out
+
+
 def _brief(st, sources, stats, secs):
     S = "python3 %s" % os.path.join(SKILL_ROOT, "scripts", "np.py").replace("\\", "/")
     L = ["nanopub-claims %s prepare: done in %.1f s" % (VERSION, secs),
@@ -223,6 +245,10 @@ def _brief(st, sources, stats, secs):
     else:
         L.append("READ: %s/paper.md (%d KB, whole paper without references; use read with offset for the rest)."
                  % (work, stats["paper_bytes"] // 1024 + 1))
+    tbls = _scoped_tables(sources, blocks)
+    if tbls:
+        L.append("tables in %s (run '%s page N' for column layout): %s" % (
+            "scope" if blocks else "paper", S, ", ".join(tbls[:8])))
     if st["items"]:
         L.append("items to %s:" % ("answer" if st["task_type"] == "qa" else "verify"))
         for it in st["items"][:30]:
@@ -525,6 +551,8 @@ def _verdict(row, rid, items, loc, prefer, sources_by_id):
              "evidence": found, "_not_found": missing, "_requests": reqs,
              "evidence_type": checks.norm_evidence_type(draft.first(row, "evidence_type"))}
         r["answer"] = r["explanation"] or ""
+        if r.get("corrected") and r["evidence_type"] != "calculation":
+            found = r["evidence"] = _context_numbers(str(r["corrected"]), found, loc, sources_by_id)
         r["issues"] = checks.check_answer(r, found, "verdict")
         if rid not in items and items:
             r["issues"].append({"code": "W_UNKNOWN_ITEM", "severity": "warn",
@@ -703,8 +731,8 @@ def _finish(st, sources, work, out, dr, file_reports, assertions, answers, verdi
     ver_assert = []
     for r in verdicts:
         if r["evidence"] and r["verdict"] in ("supported", "partially_supported", "contradicted") and (
-                r["verdict"] != "contradicted" or r.get("corrected")):
-            text = r["statement"] if r["verdict"] != "contradicted" else r["corrected"]
+                r["verdict"] != "contradicted" or r.get("corrected") or r.get("explanation")):
+            text = r["statement"] if r["verdict"] != "contradicted" else (r.get("corrected") or r.get("explanation"))
             x = {"id": "%s-V" % r["id"], "text": tn.collapse(str(text or "")), "subject": r["id"],
                  "predicate": "supports" if r["verdict"] != "contradicted" else "contradicts",
                  "predicate_label": r["verdict"], "predicate_iri": None, "relation_text": r["verdict"],
@@ -952,7 +980,7 @@ def _receipt(st, file_reports, assertions, answers, verdicts, coverage, errors, 
     for r in file_reports:
         if r.get("ok") and r.get("repairs"):
             L.append("  note %s: %s" % (r["file"], "; ".join(r["repairs"])))
-        if r.get("ok") and not r.get("rows"):
+        if r.get("ok") and not r.get("has_any", r.get("rows")):
             L.append("  note %s: no assertions/answers/verdicts found (use the keys shown in SKILL.md)" % r["file"])
     if coverage:
         L.append("coverage (assertions with evidence per requested block): " + " | ".join(
@@ -988,7 +1016,7 @@ def _receipt(st, file_reports, assertions, answers, verdicts, coverage, errors, 
     unmapped = [b["label"] for b in (st.get("scope_blocks") or {}).get("S1", []) if not b.get("pids")]
     if st.get("scope_text") and not (st.get("scope_blocks") or {}).get("S1"):
         unmapped = [st["scope_text"][:120]]
-    thin = [c for c in coverage if c.get("paragraphs") and c["count"] < max(3, c["paragraphs"] // 5)]
+    thin = [c for c in coverage if c.get("paragraphs") and c["count"] < min(8, max(3, c["paragraphs"] // 5))]
     if thin and status == "success":
         L.append("thin coverage (advice): " + " | ".join("%s: %d assertions for %d paragraphs" % (
             c["label"][:40], c["count"], c["paragraphs"]) for c in thin) + " — add the block's remaining key "

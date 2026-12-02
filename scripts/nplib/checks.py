@@ -207,7 +207,13 @@ def check_answer(r, ev_records, kind="answer"):
             add("E_NUMBER_NOT_IN_EVIDENCE", "error", "answer value(s) %s are not in the quoted evidence; quote "
                                                      "where each value is stated (one quote per value is fine)"
                 % ", ".join(miss[:5]))
-    if kind == "verdict" and status == "contradicted" and not (r.get("answer") or r.get("explanation")):
+    if ev_records and kind == "verdict" and r.get("corrected") and not r.get("note"):
+        miss = missing_numbers(str(r.get("corrected")), " ".join(e["quote"] for e in ev_records))
+        if miss:
+            add("E_NUMBER_NOT_IN_EVIDENCE", "error", "corrected statement value(s) %s are not in the quoted "
+                                                     "evidence; quote where each value is stated"
+                % ", ".join(miss[:5]))
+    if kind == "verdict" and status == "contradicted" and not (r.get("corrected") or r.get("explanation")):
         add("W_NO_EXPLANATION", "warn", "a contradicted verdict needs an explanation stating what the source says")
     for e in ev_records:
         if e["match"] == "fuzzy":

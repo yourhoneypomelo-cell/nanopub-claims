@@ -246,8 +246,9 @@ def load_drafts(work_dir, explicit=None):
         if part["status_reason"]:
             merged["status_reason"] = part["status_reason"]
         merged["notes"] += [n for n in part["notes"] if n not in merged["notes"]]
-        reports.append({"file": name, "ok": True, "repairs": repairs,
-                        "rows": sum(len(part[k]) for k in ("assertions", "answers", "verdicts"))})
+        has_any = any([rows_n := sum(len(part[k]) for k in ("assertions", "answers", "verdicts")),
+                       part["source"], part["unresolved"], part["fields"], part["status"], part["notes"]])
+        reports.append({"file": name, "ok": True, "repairs": repairs, "rows": rows_n, "has_any": has_any})
     return merged, reports
 
 
