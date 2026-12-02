@@ -8,6 +8,7 @@ import datetime
 import json
 import os
 import re
+import tempfile
 
 from . import align, caseio, draftio, export, quality, shape, snapshot, textnorm as tn
 
@@ -23,6 +24,8 @@ def _norm_enum(v, allowed, default):
     if v is None:
         return default
     s = re.sub(r"[\s\-]+", "_", str(v).strip().lower())
+    if not s:
+        return default
     if s in allowed:
         return s
     for a in allowed:
@@ -35,6 +38,39 @@ def _as_list(x):
     if x is None:
         return []
     return x if isinstance(x, list) else [x]
+
+
+AFFIRMATIVE_ATTRIBUTION = re.compile(
+    r"(?:(?:this|the) (?:[\w-]+ ){0,5}(?:analysis|authors|experiment|paper|researchers|study|survey)|we) "
+    r"(?:confirm(?:ed|s)?|found|observed|report(?:ed|s)?|show(?:ed|s)?) that\s+"
+)
+NAMED_VERSION = re.compile(r"(?<![\w.-])([A-Za-z][A-Za-z0-9_-]{1,31})\s+v?(\d+(?:\.\d+)+)(?!\w|\.\d)")
+
+
+def _repeats_assertion(quote, assertion):
+    """Recognize a complete restatement and a simple affirmative reporting frame."""
+    target = tn.collapse(assertion).casefold().strip(" .!?。！？\"'")
+    if not target:
+        return False
+    for sentence in tn.sentences(quote):
+        actual = tn.collapse(sentence).casefold().strip(" .!?。！？\"'")
+        if actual == target:
+            return True
+        if actual.endswith(target):
+            lead = actual[:-len(target)]
+            if (AFFIRMATIVE_ATTRIBUTION.fullmatch(lead) and not tn.has_any(lead, tn.NEGATIONS + tn.HEDGES)
+                    and not re.search(r"\b(earlier|previous|older|preliminary|incorrect|disputed)\b", lead)):
+                return True
+    return False
+
+
+def _without_stated_versions(text, question):
+    """Set aside dotted versions attached to the same mixed-case name in the question."""
+    stated = {
+        m.groups() for m in NAMED_VERSION.finditer(question or "")
+        if re.search(r"\B[A-Z]", m[1]) and re.search(r"[a-z]", m[1])
+    }
+    return NAMED_VERSION.sub(lambda m: " " if m.groups() in stated else m[0], text)
 
 
 NEGATED_REL = re.compile(r"\b(cannot|can not|does not|do not|did not|not|no|never|without)\b|regardless|irrespective")
@@ -93,6 +129,13 @@ def normalise_claim(raw, i, vocab):
     c["evidence_raw"] = _as_list(raw.get("evidence"))
     if not c["evidence_raw"] and (raw.get("quote") or raw.get("evidence_quote")):
         c["evidence_raw"] = [{"quote": raw.get("quote") or raw.get("evidence_quote"), "pid": raw.get("pid")}]
+    ref = raw.get("from")
+    if not c["evidence_raw"] and isinstance(ref, str) and ref.strip():
+        ref = ref.strip()
+        selector = "table_ref" if ref.endswith("#row") else "clause"
+        c["evidence_raw"] = [{selector: ref, "evidence_type": raw.get("evidence_type"),
+                              "source_id": raw.get("source_id"), "stance": raw.get("stance"),
+                              "inference_note": raw.get("inference_note")}]
     if raw.get("notes"):
         c["notes"] = str(raw.get("notes"))
     return c
@@ -103,8 +146,16 @@ def bind_evidence(c, index, vocab):
     for j, e in enumerate(c.pop("evidence_raw"), 1):
         if isinstance(e, str):
             e = {"quote": e}
+        if not isinstance(e, dict):
+            continue
         quote = tn.collapse(e.get("quote") or e.get("text") or e.get("span") or "")
         hint = e.get("pid") or e.get("paragraph_id") or e.get("location")
+        location = hint if isinstance(hint, dict) else {}
+        if location:
+            hint = location.get("pid") or location.get("paragraph_id")
+        hint = hint if isinstance(hint, str) else None
+        source_id = e.get("source_id") or location.get("source_id")
+        source_id = source_id if isinstance(source_id, str) else None
         tref = e.get("table_ref")
         if tref:
             tpid, _, _ = str(tref).partition("#")
@@ -120,7 +171,8 @@ def bind_evidence(c, index, vocab):
                 quote, hint = tn.collapse(rtext), rpid.strip()
             else:
                 e = dict(e, _bad_ref=str(ref))
-        loc = index.locate(quote, hint_pid=hint) if quote else {"match": "not_found", "reason": "empty quote"}
+        loc = (index.locate(quote, hint_pid=hint, source_id=source_id) if quote else
+               {"match": "not_found", "reason": "empty quote"})
         p = index.get(loc.get("pid")) if loc.get("pid") else None
         ev = {"evidence_id": "%s-E%d" % (c["claim_id"], j), "quote_submitted": quote, "span": loc.get("span"),
               "match": loc.get("match"), "similarity": loc.get("similarity"), "pid": loc.get("pid"),
@@ -130,7 +182,7 @@ def bind_evidence(c, index, vocab):
               "kind": p.get("kind") if p else None,
               "evidence_type": _norm_enum(e.get("evidence_type") or e.get("type"),
                                           list(vocab["evidence_types"].keys()), "direct_statement"),
-              "stance": _norm_enum(e.get("stance"), ["supports", "contradicts"], "supports"),
+              "stance": _norm_enum(e.get("stance"), ["supports", "contradicts"], c.get("default_stance", "supports")),
               "inference_note": e.get("inference_note")}
         if loc.get("pid") and loc.get("span"):
             # a span that stops in the middle of a phrase (Chinese clauses with no punctuation, a cut
@@ -144,12 +196,19 @@ def bind_evidence(c, index, vocab):
                         if sp in s:
                             loc["span"] = s.strip()
                             loc["span_extended"] = True
+                            ev["span"] = loc["span"]
+                            loc["char_start"] = p["text"].find(loc["span"])
+                            loc["char_end"] = loc["char_start"] + len(loc["span"])
                             break
             ev["sentence"] = index.sentence_of(loc["pid"], loc["span"])
         if loc.get("char_start") is not None:
             ev["char_start"], ev["char_end"] = loc["char_start"], loc["char_end"]
         if loc.get("cross_boundary"):
             ev["cross_boundary"] = True
+        if loc.get("pages"):
+            ev["pages"] = loc["pages"]
+        if loc.get("location_uncertainty"):
+            ev["location_uncertainty"] = loc["location_uncertainty"]
         if hint and loc.get("pid") and hint != loc.get("pid"):
             ev["pid_hint_given"] = hint
         if e.get("_bad_ref"):
@@ -160,7 +219,7 @@ def bind_evidence(c, index, vocab):
                 loc.get("similarity") or 0, align.FUZZY_MIN)
             if loc.get("closest_pid"):
                 ev["closest_pid"] = loc["closest_pid"]
-        if p and p.get("bbox"):
+        if p and loc.get("page") is not None and p.get("bbox"):
             ev["bbox"] = p["bbox"]
         out.append(ev)
     c["evidence"] = out
@@ -214,7 +273,7 @@ def _contract_value(name, desc, result, items):
     return None
 
 
-def run(work, output, draft_path=None):
+def run(work, output, draft_path=None, *, canonical=False, checkpoint=False, guarded=False):
     vocab = load_vocab()
     with open(os.path.join(work, "pack.json"), encoding="utf-8") as f:
         pack = json.load(f)
@@ -304,35 +363,58 @@ def run(work, output, draft_path=None):
         qid = qid or "A%02d" % i
         verdict = a.get("verdict") or (a.get("answer") if str(a.get("answer") or "").strip().lower() in status_keys
                                        else None)
-        status = _norm_enum(a.get("status") or verdict, status_keys, "supported")
+        raw_decision = verdict or a.get("status")
+        status = _norm_enum(raw_decision, status_keys, "cannot_determine" if raw_decision else "supported")
         ans = {"question_id": qid, "kind": item["kind"] if item else ("assertion" if verdict else "question"),
                "question": q, "answer": a.get("answer"), "status": status, "claim_ids": _as_list(a.get("claim_ids"))}
         if verdict:
-            ans["verdict"] = _norm_enum(verdict, status_keys, status)
+            ans["verdict"] = status
         if a.get("reasoning") or a.get("explanation"):
             ans["reasoning"] = a.get("reasoning") or a.get("explanation")
-        tmp = {"claim_id": qid, "evidence_raw": _as_list(a.get("evidence"))}
+        default_stance = "contradicts" if ans["kind"] == "assertion" and status == "contradicted" else "supports"
+        tmp = {"claim_id": qid, "evidence_raw": _as_list(a.get("evidence")), "default_stance": default_stance}
         bind_evidence(tmp, index, vocab)
         ans["evidence"] = tmp["evidence"]
         located = [e for e in ans["evidence"] if e["match"] in ("exact", "fuzzy")]
         linked = [c for c in claims if c["claim_id"] in ans["claim_ids"] and c.get("support_status") in (
             "supported", "partially_supported")]
-        if status in ("supported", "partially_supported", "contradicted") and not located and not linked:
+        links_support = linked and default_stance == "supports"
+        repeat_found = False
+        if default_stance == "contradicts":
+            for evidence in located:
+                if _repeats_assertion(evidence.get("span"), q):
+                    evidence["stance"] = "supports"
+                    repeat_found = True
+        stances = {e.get("stance") for e in located}
+        problems_with_evidence = None
+        if repeat_found and ("contradicts" not in stances or not str(ans.get("reasoning") or "").strip()):
+            problems_with_evidence = "the quote restates the assertion; separate counter-evidence and an explanation are needed"
+        elif not located and not links_support:
+            problems_with_evidence = "no locatable evidence"
+        elif ans["kind"] == "assertion" and default_stance not in stances and not links_support:
+            problems_with_evidence = "located evidence is marked with the opposite stance"
+        elif ans["kind"] == "assertion" and len(stances) > 1 and not ans.get("reasoning"):
+            problems_with_evidence = "located evidence has mixed stances without an explanation"
+        if status in ("supported", "partially_supported", "contradicted") and problems_with_evidence:
             ans["status"] = "cannot_determine"
             if "verdict" in ans:
                 ans["verdict"] = "cannot_determine"
-            ans["status_note"] = "no evidence quote could be found in the source; downgraded from %s" % status
-            change_log.append("%s downgraded from %s: no locatable evidence" % (qid, status))
+            ans["status_note"] = "%s; downgraded from %s" % (problems_with_evidence, status)
+            change_log.append("%s downgraded from %s: %s" % (qid, status, problems_with_evidence))
         atext = re.sub(r"(section|sec\.|table|fig(ure)?\.?|eq(uation)?\.?|page|p\.|ref\.?|appendix|row|"
                        r"column|表|图|第)\s*[A-Z]?\d+(\.\d+)*", " ", str(ans.get("answer") or ""), flags=re.I)
-        atext = re.sub(r"(x|×|\*)\s*10\s*\^?\s*-?\d+|10\^-?\d+|\be-?\d+\b", " ", atext)
-        nums = [x for x in tn.numbers(atext) if not x.startswith("0") or "." in x]
-        ev_nums = set(tn.numbers(" ".join((e.get("span") or "") + " " + (index.get(e.get("pid")) or {}).get(
-            "text", "") for e in located)))
-        miss = [x for x in nums if x not in ev_nums and x not in str(q or "")]
-        if located and miss:
+        if ans["kind"] == "question":
+            atext = _without_stated_versions(atext, q)
+        nums = quality.numeric_tokens(atext)
+        linked_evidence = [e for claim in linked for e in claim["evidence"] if e["match"] in ("exact", "fuzzy")]
+        ev_nums = quality.numeric_tokens(" ".join(e.get("span") or "" for e in located + linked_evidence))
+        input_nums = quality.numeric_tokens(q or "") if ans["kind"] == "assertion" else {}
+        miss = quality.missing_quantities(nums, {**input_nums, **ev_nums})
+        if (located or linked_evidence) and miss:
             ans["number_check"] = {"numbers_not_in_evidence": miss}
-            change_log.append("%s: answer numbers %s not found in its evidence paragraphs" % (qid, miss))
+            change_log.append("%s: answer numbers %s not found in its quoted evidence" % (qid, miss))
+            if ans["kind"] == "question" and ans["status"] == "supported":
+                ans["status"] = "partially_supported"
         answers.append(ans)
     for it in items:
         if it["item_id"] not in used and it["item_id"] not in [x["question_id"] for x in answers]:
@@ -386,6 +468,10 @@ def run(work, output, draft_path=None):
             reason += "; material problems: " + " | ".join(problems)
     if isinstance(draft, dict) and draft.get("run_status") in ("refused", "failed"):
         run_status, reason = draft["run_status"], draft.get("status_reason") or reason
+    if run_status == "success" and any(a.get("number_check") for a in answers if a["kind"] == "question"):
+        run_status, reason = "partial", "Some answer values are missing from the quoted evidence."
+    if run_status == "success" and checkpoint:
+        run_status, reason = "partial", "Validated draft saved. Finalization writes the complete exports."
     created = datetime.datetime.utcnow().replace(microsecond=0).isoformat() + "Z"
     result = {
         "case_id": pack["case_id"], "run_status": run_status, "status_reason": reason,
@@ -407,49 +493,118 @@ def run(work, output, draft_path=None):
         "generated_at": created,
         "skill": {"name": "nanopub-claims", "version": "1.0.0", "vocab_version": vocab["version"]},
     }
-    try:
-        docs_by_sid = {s["source_id"]: docs[i] for i, s in enumerate(pack["sources"]) if i < len(docs)}
-        shots, why = snapshot.render(claims + answers, pack["sources"], output, text_of=lambda sid: " ".join(p["text"] for p in (docs_by_sid.get(sid) or {}).get("paragraphs", [])))
-    except Exception as e:  # screenshots are a convenience; never fail the run for them
-        shots, why = [], "screenshot error: %s" % str(e)[:200]
-    result["exports"]["evidence_screenshots"] = {"count": len(shots), "dir": "evidence/" if shots else None,
-                                                 "note": why}
+    if checkpoint:
+        result["exports"] = {}
+    else:
+        try:
+            docs_by_sid = {s["source_id"]: docs[i] for i, s in enumerate(pack["sources"]) if i < len(docs)}
+            shots, why = snapshot.render(claims + answers, pack["sources"], output,
+                                         text_of=lambda sid: " ".join(p["text"] for p in
+                                                                     docs_by_sid.get(sid, {}).get("paragraphs", [])))
+        except Exception as e:  # screenshots are a convenience; never fail the run for them
+            shots, why = [], "screenshot error: %s" % str(e)[:200]
+        result["exports"]["evidence_screenshots"] = {"count": len(shots), "dir": "evidence/" if shots else None,
+                                                     "note": why}
     contract = pack.get("contract_raw")
     if contract is None and pack.get("contract_fields"):
         contract = [f["name"] for f in pack["contract_fields"]]
-    if contract:
-        np_ids = {c["claim_id"]: export.np_id(result["case_id"], c) for c in claims
-                  if c.get("support_status") in ("supported", "partially_supported")}
+    delivered = project_contract(contract, result, draft)
+    if checkpoint:
+        os.makedirs(output, exist_ok=True)
+        _write_result(output, delivered)
+        # The new draft result intentionally supersedes any earlier finalized snapshot.
         try:
-            filled, missing = shape.fill(contract, result, np_ids)
-        except Exception as e:  # fall back to the flat mapping rather than fail the run
-            filled, missing = {}, []
-            change_log.append("contract shaping failed (%s); flat mapping used" % str(e)[:160])
-            for fdef in pack.get("contract_fields") or []:
-                filled[fdef["name"]] = _contract_value(fdef["name"], fdef.get("description"), result, fdef.get("items"))
-        for name, v in filled.items():
-            if name in result and result[name] not in (None, [], {}) and name in (
-                    "case_id", "claims", "answers", "sources", "uncertainties", "limitations", "change_log"):
-                continue
-            if v in (None, [], {}) and isinstance(draft, dict) and draft.get(name) not in (None, [], {}):
-                v = draft[name]
-                change_log.append("contract field '%s' taken from the draft as written" % name)
-            result[name] = v
-        for m in missing:
-            result["uncertainties"].append("contract field '%s' has no value in this run" % m)
-        result["contract_check"] = {"fields": list(filled.keys()), "unfilled_paths": missing}
-    write_all(result, vocab, output, created)
-    return result
+            os.unlink(os.path.join(work, "result.sha256"))
+        except FileNotFoundError:
+            pass
+    else:
+        write_all(result, vocab, output, created, delivered, guard_work=work if guarded else None)
+    return result if canonical else delivered
 
 
-def write_all(result, vocab, output, created):
+def project_contract(contract, result, draft):
+    """Project the requested representation without changing rows consumed by RDF and CSV exports."""
+    if not contract:
+        return result
+    specs = contract.get("properties") if isinstance(contract, dict) else None
+    strict = isinstance(specs, dict) and contract.get("additionalProperties") is False
+    field_defs = caseio.contract_fields(contract)
+    np_ids = {c["claim_id"]: export.np_id(result["case_id"], c) for c in result["claims"]
+              if c["support_status"] in ("supported", "partially_supported")}
+    global_pool = shape.pools(result)
+    taken = []
+
+    def project():
+        filled, missing = shape.fill(contract, result, np_ids)
+        for field in field_defs:
+            name = field["name"]
+            spec = specs.get(name) if isinstance(specs, dict) else (
+                contract.get(name) if isinstance(contract, dict) else None)
+            val = draft.get(name)
+            if (filled.get(name) is None and val is not None and name not in result and
+                    shape.key_for(name, field.get("description"), global_pool) is None and
+                    not shape.validation_errors(val, spec, name)):
+                filled[name] = val
+                missing = [m for m in missing if m != name]
+                taken.append(name)
+        if strict and "case_id" not in specs:
+            filled["case_id"] = result["case_id"]
+        invalid = [x[2:] if x.startswith("$.") else x
+                   for x in shape.validation_errors(filled, contract, "$")] if specs else []
+        return filled, missing, invalid
+
+    try:
+        filled, missing, invalid = project()
+    except Exception as e:
+        missing = invalid = [field["name"] for field in field_defs]
+        filled = {name: None for name in missing}
+        result["change_log"].append("contract projection failed: %s" % str(e)[:160])
+    if invalid and result["run_status"] in ("success", "partial"):
+        result["run_status"] = "partial"
+        result["status_reason"] += " The requested result schema has unresolved fields."
+    for name in dict.fromkeys(taken):
+        result["change_log"].append("contract field '%s' taken from the draft as written" % name)
+    unresolved = list(dict.fromkeys(missing + invalid))
+    for path in unresolved:
+        result["uncertainties"].append("contract field '%s' has no usable value in this run" % path)
+    if unresolved or taken:
+        try:
+            filled, missing, invalid = project()
+        except Exception:
+            pass
+    result["contract_check"] = {"fields": [field["name"] for field in field_defs],
+                                 "unfilled_paths": list(dict.fromkeys(missing + invalid)),
+                                 "invalid_paths": invalid}
+    if strict:
+        return filled
+    # An optional explicitly typed field can be absent. Keep that omission even if a native field shares its name.
+    delivered = {k: v for k, v in result.items() if k not in (specs or {})}
+    delivered.update(filled)
+    return delivered
+
+
+def _write_result(output, result):
+    text = json.dumps(result, ensure_ascii=False, indent=2)
+    temp = None
+    try:
+        with tempfile.NamedTemporaryFile("w", dir=output, encoding="utf-8", newline="\n", delete=False) as f:
+            temp = f.name
+            f.write(text)
+        os.replace(temp, os.path.join(output, "result.json"))
+    finally:
+        if temp is not None and os.path.exists(temp):
+            os.unlink(temp)
+    return text
+
+
+def write_all(result, vocab, output, created, delivered, guard_work=None):
     os.makedirs(output, exist_ok=True)
 
     def w(name, text):
         with open(os.path.join(output, name), "w", encoding="utf-8", newline="\n") as f:
             f.write(text)
 
-    w("result.json", json.dumps(result, ensure_ascii=False, indent=2))
+    _write_result(output, delivered)
     w("claims.json", json.dumps({"case_id": result["case_id"], "claims": result["claims"],
                                  "sources": result["sources"]}, ensure_ascii=False, indent=2))
     w("claims.jsonl", "\n".join(json.dumps(c, ensure_ascii=False) for c in result["claims"]) + "\n")
@@ -459,16 +614,14 @@ def write_all(result, vocab, output, created):
     w("claims.csv", export.csv_text(result))
     probs, triples = export.parse_check_trig(trig)
     result["exports"]["trig_check"] = {"problems": probs, "rdflib_triples": triples}
-    text = json.dumps(result, ensure_ascii=False, indent=2)
-    w("result.json", text)
+    text = _write_result(output, delivered)
     w("report.md", report(result))
     # keep a checked copy outside the output dir so a hand edit of result.json can be detected and undone
-    work = os.environ.get("NP_WORK_DIR_FOR_GUARD")
-    if work:
+    if guard_work:
         import hashlib
-        with open(os.path.join(work, "result.checked.json"), "w", encoding="utf-8", newline="\n") as f:
+        with open(os.path.join(guard_work, "result.checked.json"), "w", encoding="utf-8", newline="\n") as f:
             f.write(text)
-        with open(os.path.join(work, "result.sha256"), "w") as f:
+        with open(os.path.join(guard_work, "result.sha256"), "w") as f:
             f.write(hashlib.sha256(text.encode("utf-8")).hexdigest())
 
 

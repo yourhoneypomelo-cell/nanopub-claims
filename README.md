@@ -15,13 +15,16 @@
 python3 scripts/np.py prepare --input /input --work /app/work --output /app/output
 # Agent 读 /app/work/hints.md、sections.md（或 items.md），按段落用 show 看、用 apply 写：
 python3 scripts/np.py show S1:p1.6
-python3 scripts/np.py apply - <<'EOF'
-{"claims": [{"from": "S1:p1.6#5a"}, {"from": "S1:p1.6#5b"}]}
-EOF
-python3 scripts/np.py finalize        # 唯一会写 /app/output/result.json 的命令
+# 将带真实引用的 JSON 草稿另存为 UTF-8，再导入。
+python3 scripts/np.py apply /app/work/batch.json
+python3 scripts/np.py finalize        # 完成结果和导出。prepare、add 和 apply 会先保存阶段结果。
 python3 scripts/selftest.py           # 自测，期望 "failed": 0
 ```
 
-不要打开 `paragraphs.md` / `candidates.md`（整篇文本会撑满上下文），不要手写 `result.json`，不要自己跑 OCR。
+可用 `np.py scope "Results" --pages 3-8` 按章节和页码定位。优先读相关段落，核对表格列名、单位和原页。
+扫描件使用自动 OCR，并在需要时核对页面图像。`result.json` 由脚本生成。
+草稿字段参见 [Skill 中的最小示例](SKILL.md) 和 [合成材料示例](examples/)。
 
-依赖：Python 3.8+ 标准库即可运行；装有 PyMuPDF / pdftotext / pdfplumber / pypdf / tesseract / rdflib 时自动使用。
+文本输入可用 Python 标准库处理。PDF 解析至少需要 PyMuPDF、Poppler 的 `pdftotext`、pdfplumber 或 pypdf 之一。
+页面图像需要 PyMuPDF 或 Poppler 的 `pdftoppm`，扫描件 OCR 还需要 Tesseract 及对应语言数据。
+如有 rdflib，脚本会用它进一步校验 TriG。

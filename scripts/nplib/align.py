@@ -21,6 +21,9 @@ def _span(text, idx, start, end):
     b = idx[min(end, len(idx)) - 1] + 1
     while a > 0 and text[a - 1].isalnum():
         a -= 1
+    if a > 0 and text[a].isdigit() and text[a - 1] in "+-−." and (
+            a == 1 or not text[a - 2].isalnum()):
+        a -= 1
     while b < len(text) and text[b].isalnum():
         b += 1
     while b < len(text) and text[b] in "%‰)]°" and (b + 1 == len(text) or not text[b + 1].isalnum()):
@@ -43,13 +46,32 @@ def _span(text, idx, start, end):
     return text[a:b].strip()
 
 
+def _continuation_text(left, right, *, split_word=False):
+    if split_word:
+        return left.removesuffix("-") + right
+    separator = "" if re.match("[一-鿿]", right) else " "
+    return left + separator + right
+
+
+def _paragraph_location(paragraph):
+    """A legacy merged paragraph has no offsets identifying the page of a particular quote."""
+    if len(paragraph.get("spans_pages") or []) > 1:
+        return {"page": None, "pages": paragraph["spans_pages"],
+                "location_uncertainty": "Re-run prepare to recover the exact page from this merged paragraph."}
+    return {"page": paragraph["page"]}
+
+
 class Index:
     def __init__(self, docs):
         self.paras = []
-        for d in docs:
+        self.doc_ids = []
+        self.source_ids = []
+        for doc_id, d in enumerate(docs):
             for p in d["paragraphs"]:
                 comp, idx = tn.compact_map(p["text"])
                 self.paras.append((p, comp, idx, set(tn.tokens(p["text"]))))
+                self.doc_ids.append(doc_id)
+                self.source_ids.append(d.get("source_id") or p["pid"].partition(":")[0])
         self.by_pid = {p["pid"]: i for i, (p, _, _, _) in enumerate(self.paras)}
 
     def get(self, pid):
@@ -68,7 +90,8 @@ class Index:
             out = []
             for j in range(max(0, i - 12), min(len(self.paras), i + 4)):
                 p = self.paras[j][0]
-                if p["page"] == self.paras[i][0]["page"] or p["kind"] == "caption":
+                if self.doc_ids[j] == self.doc_ids[i] and (
+                        p["page"] == self.paras[i][0]["page"] or p["kind"] == "caption"):
                     out.append(p["text"])
             return out
         text.context = context
@@ -78,22 +101,26 @@ class Index:
         i = self.by_pid.get(pid)
         if i is None:
             return []
-        return [self.paras[j][0] for j in range(max(0, i - k), min(len(self.paras), i + k + 1))]
+        return [self.paras[j][0] for j in range(max(0, i - k), min(len(self.paras), i + k + 1))
+                if self.doc_ids[j] == self.doc_ids[i]]
 
     # -------------------------------------------------------------- search
-    def search(self, query, top=8, kinds=None):
+    def search(self, query, top=8, kinds=None, source_id=None):
         q = tn.tokens(query)
         if not q:
             return []
         qs = set(q)
         scores = []
-        n = len(self.paras) or 1
+        indexes = [i for i, sid in enumerate(self.source_ids) if source_id is None or sid == source_id]
+        n = len(indexes) or 1
         df = {}
-        for _, _, _, toks in self.paras:
+        for i in indexes:
+            _, _, _, toks = self.paras[i]
             for t in qs & toks:
                 df[t] = df.get(t, 0) + 1
         import math
-        for i, (p, comp, _, toks) in enumerate(self.paras):
+        for i in indexes:
+            p, comp, _, toks = self.paras[i]
             if kinds and p["kind"] not in kinds:
                 continue
             s = sum(math.log(1 + n / df[t]) for t in qs & toks)
@@ -106,43 +133,58 @@ class Index:
         return [self.paras[i][0] for _, i in scores[:top]]
 
     # -------------------------------------------------------------- locate
-    def locate(self, quote, hint_pid=None):
+    def locate(self, quote, hint_pid=None, source_id=None):
         qc = tn.compact(quote)
         res = {"match": "not_found", "similarity": 0.0, "pid": None, "page": None, "span": None, "pids": []}
         if len(qc) < 6:
             res["reason"] = "quote too short to locate"
             return res
-        order = list(range(len(self.paras)))
-        if hint_pid in self.by_pid:
-            h = self.by_pid[hint_pid]
+        h = self.by_pid.get(hint_pid)
+        if h is not None:
+            if source_id is not None and source_id != self.source_ids[h]:
+                res["reason"] = "source identifier disagrees with the paragraph reference"
+                return res
+            source_id = self.source_ids[h]
+        order = [i for i, sid in enumerate(self.source_ids) if source_id is None or sid == source_id]
+        if h is not None:
             order.sort(key=lambda i: abs(i - h))
         # exact within a paragraph
         for i in order:
             p, comp, idx, _ = self.paras[i]
             k = comp.find(qc)
             if k >= 0:
-                res.update(match="exact", similarity=1.0, pid=p["pid"], page=p["page"], pids=[p["pid"]],
+                res.update(match="exact", similarity=1.0, pid=p["pid"], pids=[p["pid"]],
                            span=_span(p["text"], idx, k, k + len(qc)), char_start=idx[k],
-                           char_end=idx[k + len(qc) - 1] + 1)
+                           char_end=idx[k + len(qc) - 1] + 1, **_paragraph_location(p))
                 return res
         # exact across a paragraph/page boundary
         for i in order:
-            if i + 1 >= len(self.paras):
-                continue
             p1, c1, i1, _ = self.paras[i]
-            p2, c2, i2, _ = self.paras[i + 1]
-            joined = c1 + c2
-            k = joined.find(qc)
-            if k >= 0 and k < len(c1) < k + len(qc):
+            continuation = self.by_pid.get(p1.get("continues_to"), i + 1)
+            for j in dict.fromkeys((continuation, i + 1)):
+                if not i < j < len(self.paras) or self.doc_ids[i] != self.doc_ids[j]:
+                    continue
+                p2, c2, i2, _ = self.paras[j]
+                k = (c1 + c2).find(qc)
+                if k < 0 or not k < len(c1) < k + len(qc):
+                    continue
                 s1 = _span(p1["text"], i1, k, len(c1))
                 s2 = _span(p2["text"], i2, 0, k + len(qc) - len(c1))
-                res.update(match="exact", similarity=1.0, pid=p1["pid"], page=p1["page"], pids=[p1["pid"], p2["pid"]],
-                           span=(s1 + " " + s2).strip(), cross_boundary=True)
+                split_word = p1.get("continues_to") == p2["pid"] and p1["text"].endswith("-")
+                location = _paragraph_location(p1)
+                next_location = _paragraph_location(p2)
+                if next_location.get("location_uncertainty"):
+                    location.update(page=None, location_uncertainty=next_location["location_uncertainty"])
+                pages = p1.get("spans_pages") or [p1["page"]]
+                next_pages = p2.get("spans_pages") or [p2["page"]]
+                location["pages"] = list(dict.fromkeys([*pages, *next_pages]))
+                res.update(match="exact", similarity=1.0, pid=p1["pid"], pids=[p1["pid"], p2["pid"]],
+                           span=_continuation_text(s1, s2, split_word=split_word), cross_boundary=True, **location)
                 return res
         # fuzzy: compare against windows of candidate paragraphs found by token search
         best = (0.0, None, None, None)
-        cands = self.search(quote, top=12)
-        if hint_pid and self.get(hint_pid):
+        cands = self.search(quote, top=12, source_id=source_id)
+        if h is not None:
             cands = [self.get(hint_pid)] + cands
         for p in cands:
             i = self.by_pid[p["pid"]]
@@ -163,8 +205,8 @@ class Index:
         if p is not None and r >= FUZZY_MIN:
             i = self.by_pid[p["pid"]]
             _, comp, idx, _ = self.paras[i]
-            res.update(match="fuzzy", similarity=round(r, 3), pid=p["pid"], page=p["page"], pids=[p["pid"]],
-                       span=_span(p["text"], idx, a, b))
+            res.update(match="fuzzy", similarity=round(r, 3), pid=p["pid"], pids=[p["pid"]],
+                       span=_span(p["text"], idx, a, b), **_paragraph_location(p))
         else:
             res["similarity"] = round(r, 3)
             if p is not None:
@@ -176,9 +218,15 @@ class Index:
         p = self.get(pid)
         if not p or not span:
             return None
+        text = p["text"]
+        prev, following = self.get(p.get("continues_from")), self.get(p.get("continues_to"))
+        if prev:
+            text = _continuation_text(prev["text"], text, split_word=prev["text"].endswith("-"))
+        if following:
+            text = _continuation_text(text, following["text"], split_word=text.endswith("-"))
         sc = tn.compact(span)
         out = []
-        for s in tn.sentences(p["text"]):
+        for s in tn.sentences(text):
             c = tn.compact(s)
             if c and (c in sc or sc[:40] in c or sc[-40:] in c):
                 out.append(s)

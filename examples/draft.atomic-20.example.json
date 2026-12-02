@@ -1,0 +1,364 @@
+{
+  "claims": [
+    {
+      "claim_id": "C01",
+      "statement": "Higher controller gain increased overshoot to 14% in the fixed-load trial.",
+      "subject": "controller gain",
+      "relation": "increases",
+      "object": "overshoot",
+      "claim_type": "quantitative_finding",
+      "certainty": "asserted",
+      "qualifiers": [
+        {
+          "type": "condition",
+          "value": "fixed load"
+        }
+      ],
+      "evidence": [
+        {
+          "quote": "Higher controller gain increased overshoot to 14% in the fixed-load trial.",
+          "evidence_type": "direct_data"
+        }
+      ]
+    },
+    {
+      "claim_id": "C02",
+      "statement": "A ceramic coating reduced heat loss to 4 W in the bench chamber.",
+      "subject": "ceramic coating",
+      "relation": "decreases",
+      "object": "heat loss",
+      "claim_type": "quantitative_finding",
+      "certainty": "asserted",
+      "qualifiers": [
+        {
+          "type": "location",
+          "value": "bench chamber"
+        }
+      ],
+      "evidence": [
+        {
+          "quote": "A ceramic coating reduced heat loss to 4 W in the bench chamber.",
+          "evidence_type": "direct_data"
+        }
+      ]
+    },
+    {
+      "claim_id": "C03",
+      "statement": "The revised filter outperformed the reference filter on the held-out traces.",
+      "subject": "revised filter",
+      "relation": "outperforms",
+      "object": "reference filter",
+      "claim_type": "comparison",
+      "certainty": "asserted",
+      "qualifiers": [
+        {
+          "type": "dataset",
+          "value": "held-out traces"
+        }
+      ],
+      "evidence": [
+        {
+          "quote": "The revised filter outperformed the reference filter on the held-out traces.",
+          "evidence_type": "direct_statement"
+        }
+      ]
+    },
+    {
+      "claim_id": "C04",
+      "statement": "The calibration uses a reference resistor.",
+      "subject": "calibration",
+      "relation": "requires",
+      "object": "reference resistor",
+      "claim_type": "method",
+      "certainty": "asserted",
+      "evidence": [
+        {
+          "quote": "The calibration uses a reference resistor.",
+          "evidence_type": "direct_statement"
+        }
+      ]
+    },
+    {
+      "claim_id": "C05",
+      "statement": "The enclosure contains a removable thermal shield.",
+      "subject": "enclosure",
+      "relation": "consists_of",
+      "object": "removable thermal shield",
+      "claim_type": "method",
+      "certainty": "asserted",
+      "evidence": [
+        {
+          "quote": "The enclosure contains a removable thermal shield.",
+          "evidence_type": "direct_statement"
+        }
+      ]
+    },
+    {
+      "claim_id": "C06",
+      "statement": "The second cartridge has a capacity of 30 mL at room temperature.",
+      "subject": "second cartridge",
+      "relation": "has_property",
+      "object": "capacity",
+      "claim_type": "quantitative_finding",
+      "certainty": "asserted",
+      "qualifiers": [
+        {
+          "type": "condition",
+          "value": "room temperature"
+        }
+      ],
+      "evidence": [
+        {
+          "quote": "The second cartridge has a capacity of 30 mL at room temperature.",
+          "evidence_type": "direct_data"
+        }
+      ]
+    },
+    {
+      "claim_id": "C07",
+      "statement": "The denser mesh reduced angular error to 0.4 degrees.",
+      "subject": "denser mesh",
+      "relation": "decreases",
+      "object": "angular error",
+      "claim_type": "quantitative_finding",
+      "certainty": "asserted",
+      "evidence": [
+        {
+          "quote": "The denser mesh reduced angular error to 0.4 degrees.",
+          "evidence_type": "direct_data"
+        }
+      ]
+    },
+    {
+      "claim_id": "C08",
+      "statement": "The pairwise test found no association between humidity and dropout rate.",
+      "subject": "humidity",
+      "relation": "not_associated_with",
+      "object": "dropout rate",
+      "claim_type": "negative_finding",
+      "certainty": "negated",
+      "evidence": [
+        {
+          "quote": "The pairwise test found no association between humidity and dropout rate.",
+          "evidence_type": "direct_statement"
+        }
+      ]
+    },
+    {
+      "claim_id": "C09",
+      "statement": "The authors recommend checking the reference sensor before every run.",
+      "subject": "authors",
+      "relation": "recommends",
+      "object": "checking the reference sensor",
+      "claim_type": "finding",
+      "certainty": "asserted",
+      "qualifiers": [
+        {
+          "type": "time",
+          "value": "before every run"
+        }
+      ],
+      "evidence": [
+        {
+          "quote": "The authors recommend checking the reference sensor before every run.",
+          "evidence_type": "direct_statement"
+        }
+      ]
+    },
+    {
+      "claim_id": "C10",
+      "statement": "The pump produces 2 L of output per minute under a constant load.",
+      "subject": "pump",
+      "relation": "produces",
+      "object": "output",
+      "claim_type": "quantitative_finding",
+      "certainty": "asserted",
+      "qualifiers": [
+        {
+          "type": "condition",
+          "value": "constant load"
+        }
+      ],
+      "evidence": [
+        {
+          "quote": "The pump produces 2 L of output per minute under a constant load.",
+          "evidence_type": "direct_data"
+        }
+      ]
+    },
+    {
+      "claim_id": "C11",
+      "statement": "The duplicate chamber had comparable temperature variation to the reference chamber.",
+      "subject": "duplicate chamber",
+      "relation": "comparable_to",
+      "object": "reference chamber",
+      "claim_type": "comparison",
+      "certainty": "asserted",
+      "evidence": [
+        {
+          "quote": "The duplicate chamber had comparable temperature variation to the reference chamber.",
+          "evidence_type": "direct_statement"
+        }
+      ]
+    },
+    {
+      "claim_id": "C12",
+      "statement": "The larger aperture increased the collected signal to 9 units.",
+      "subject": "larger aperture",
+      "relation": "increases",
+      "object": "collected signal",
+      "claim_type": "quantitative_finding",
+      "certainty": "asserted",
+      "evidence": [
+        {
+          "quote": "The larger aperture increased the collected signal to 9 units.",
+          "evidence_type": "direct_data"
+        }
+      ]
+    },
+    {
+      "claim_id": "C13",
+      "statement": "The authors suggest that the oscillation may depend on bearing friction.",
+      "subject": "oscillation",
+      "relation": "depends_on",
+      "object": "bearing friction",
+      "claim_type": "hypothesis",
+      "certainty": "hedged",
+      "evidence": [
+        {
+          "quote": "The authors suggest that the oscillation may depend on bearing friction.",
+          "evidence_type": "direct_statement"
+        }
+      ]
+    },
+    {
+      "claim_id": "C14",
+      "statement": "The timing offset was measured by a synchronized reference clock.",
+      "subject": "timing offset",
+      "relation": "measured_by",
+      "object": "synchronized reference clock",
+      "claim_type": "method",
+      "certainty": "asserted",
+      "evidence": [
+        {
+          "quote": "The timing offset was measured by a synchronized reference clock.",
+          "evidence_type": "direct_statement"
+        }
+      ]
+    },
+    {
+      "claim_id": "C15",
+      "statement": "The sealed enclosure prevented external dust from reaching the detector in the mock trial.",
+      "subject": "sealed enclosure",
+      "relation": "prevents",
+      "object": "external dust from reaching the detector",
+      "claim_type": "finding",
+      "certainty": "asserted",
+      "qualifiers": [
+        {
+          "type": "condition",
+          "value": "mock trial"
+        }
+      ],
+      "evidence": [
+        {
+          "quote": "The sealed enclosure prevented external dust from reaching the detector in the mock trial.",
+          "evidence_type": "direct_statement"
+        }
+      ]
+    },
+    {
+      "claim_id": "C16",
+      "statement": "The control frame differs from the test frame in wall thickness.",
+      "subject": "control frame",
+      "relation": "differs_from",
+      "object": "test frame",
+      "claim_type": "comparison",
+      "certainty": "asserted",
+      "qualifiers": [
+        {
+          "type": "metric",
+          "value": "wall thickness"
+        }
+      ],
+      "evidence": [
+        {
+          "quote": "The control frame differs from the test frame in wall thickness.",
+          "evidence_type": "direct_statement"
+        }
+      ]
+    },
+    {
+      "claim_id": "C17",
+      "statement": "The revised extractor achieved a median delay of 6 ms on the validation traces.",
+      "subject": "revised extractor",
+      "relation": "achieves",
+      "object": "median delay",
+      "claim_type": "quantitative_finding",
+      "certainty": "asserted",
+      "qualifiers": [
+        {
+          "type": "dataset",
+          "value": "validation traces"
+        }
+      ],
+      "evidence": [
+        {
+          "quote": "The revised extractor achieved a median delay of 6 ms on the validation traces.",
+          "evidence_type": "direct_data"
+        }
+      ]
+    },
+    {
+      "claim_id": "C18",
+      "statement": "Lee et al. (2022) reported that fan speed was correlated with vibration amplitude.",
+      "subject": "fan speed",
+      "relation": "correlated_with",
+      "object": "vibration amplitude",
+      "claim_type": "background",
+      "certainty": "asserted",
+      "evidence": [
+        {
+          "quote": "Lee et al. (2022) reported that fan speed was correlated with vibration amplitude.",
+          "evidence_type": "citation"
+        }
+      ]
+    },
+    {
+      "claim_id": "C19",
+      "statement": "The test apparatus was limited to loads below 50 N.",
+      "subject": "test apparatus",
+      "relation": "has_property",
+      "object": "loads below 50 N",
+      "claim_type": "limitation",
+      "certainty": "asserted",
+      "evidence": [
+        {
+          "quote": "The test apparatus was limited to loads below 50 N.",
+          "evidence_type": "direct_data"
+        }
+      ]
+    },
+    {
+      "claim_id": "C20",
+      "statement": "The recovery interval decreased to 3 seconds after the controller reset.",
+      "subject": "recovery interval",
+      "relation": "decreases",
+      "object": "3 seconds",
+      "claim_type": "quantitative_finding",
+      "certainty": "asserted",
+      "qualifiers": [
+        {
+          "type": "time",
+          "value": "after the controller reset"
+        }
+      ],
+      "evidence": [
+        {
+          "quote": "The recovery interval decreased to 3 seconds after the controller reset.",
+          "evidence_type": "direct_data"
+        }
+      ]
+    }
+  ]
+}

@@ -11,7 +11,7 @@ rules marked *critical* make it `not_supported`.
 | Q03_COMPOUND_CLAIM | warn | statement contains whereas / while / as well as / respectively / moreover / ";" or 3+ main verbs |
 | Q04_TOO_BROAD | warn | statement longer than 45 words |
 | Q05_LOW_OVERLAP | warn | under 40% of the statement's content words (or their 5-letter stems) occur in the evidence sentence |
-| Q06_NUMBER_MISMATCH | error, critical | a number in the statement occurs neither in the evidence span nor in its paragraph |
+| Q06_NUMBER_MISMATCH | error, critical | a numeric value in the statement has no compatible occurrence in the evidence or its context. Signs, percent, percentage points and supported mass units matter |
 | Q07_HEDGE_LOST | warn, downgrades to partially_supported | evidence has a hedge (may, might, suggest, likely, expected, would, ...) but certainty is `asserted` |
 | Q08_NEGATION_MISMATCH | error, critical | evidence has a negation or "no association" cue (not, no, cannot, regardless, independent of, ...) and the claim has none, or the reverse (skipped for `limitation`) |
 | Q09_SUBJECT_NOT_IN_EVIDENCE | warn, downgrades | subject term (or half its content words) absent from evidence and its paragraph |
@@ -30,6 +30,8 @@ rules marked *critical* make it `not_supported`.
 | Q23_NOT_SELF_CONTAINED | warn | the statement starts with or contains a context word (this / these / it / they / we / our, "this decline") or an acronym that is not spelled out in it or its subject/object (decontextualisation, Choi et al. TACL 2021; AIDA "Independent", Kuhn et al. 2013) |
 | Q24_SELF_REFERENCE | warn | the statement reports instead of stating ("The study shows ...", "Results indicate ..."); AIDA "Absolute" and SciClaims (2025) "no self-reference" |
 | Q22_EVIDENCE_NOT_MINIMAL | info | the evidence span holds two or more percentages and one of them is not in the claim (skipped for comparisons); a shorter span would be minimal |
+| Q25_NUMBER_NOT_IN_QUOTE | warn | a value appears in surrounding context but not in the quoted span |
+| Q26_MIXED_CLAUSE_EVIDENCE | error, critical | a contrast clause places the stated value or outcome with another named subject |
 
 `info` rules never change support status or confidence. Claims that restate an earlier claim's numbers in
 another section (abstract vs discussion) get `restates: <claim_id>` instead of a duplicate warning.
@@ -54,4 +56,4 @@ certainty asserted or negated 0.10. It is capped at 0.6 for partially_supported,
 - The checks test the *form* of support (words, numbers, negation, direction). They cannot tell whether a
   verbatim sentence really entails a subtly different statement; that is the agent's reading.
 - Numbers written as words ("three-fold") are not compared with digits.
-- Negation detection is lexical; double negatives can be misread.
+- Negation detection is lexical. Shared values, table columns and double negatives need a reader.

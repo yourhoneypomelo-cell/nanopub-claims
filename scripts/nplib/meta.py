@@ -17,8 +17,17 @@ PMCID_RE = re.compile(r"\b(PMC\d{5,9})\b")
 ISBN_RE = re.compile(r"\bISBN[:\s]*([\d\-Xx]{10,17})")
 YEAR_CUES = re.compile(r"(published( online)?|accepted|received|copyright|©|\(c\)|citation:|cite this|"
                        r"publication date|发表|出版)[^\n]{0,80}?\b((19|20)\d{2})\b", re.I)
-VERSION_RE = re.compile(r"\b(version\s*(\d+(\.\d+)*)|v(\d+)\b(?=\s*\[)|preprint|accepted manuscript|"
-                        r"author manuscript|version of record|corrected proof|erratum|correction)", re.I)
+VERSION_RE = re.compile(
+    r"^(version\s*:?\s*\d+(?:\.\d+)*|v\d+(?=\s*\[)|preprint|accepted manuscript|"
+    r"author manuscript|version of record|corrected proof|erratum|correction)(?=\s*(?:[.:(\[]|$))", re.I
+)
+SELF_CITATION_RE = re.compile(r"^(?:citation|cite this article|cite as)\s*:", re.I)
+PUBLICATION_HISTORY_RE = re.compile(r"^(?:received|accepted|revised|published(?: online)?|publication date)\s*:", re.I)
+PUBLICATION_DATE_RE = re.compile(r"\b(?:published(?: online)?|publication date)\s*:[^:]{0,45}?\b((?:19|20)\d{2})\b", re.I)
+CONFERENCE_HEADER_RE = re.compile(
+    r"^(?:published|presented)\s+as\s+(?:an?\s+)?(?:conference|workshop|symposium)\s+paper\s+"
+    r"at\s+(.{3,100}?)\s+((?:19|20)\d{2})\b", re.I
+)
 
 FIELDS = ["title", "authors", "year", "doi", "arxiv_id", "pmid", "pmcid", "venue", "version", "url", "publisher",
           "license"]
@@ -54,6 +63,44 @@ def _set(rec, field, value, basis, conf):
         rec[field] = {"value": value, "basis": basis, "confidence": conf}
 
 
+def _join_doi(text):
+    return re.sub(r"(10\.\d{4,9}/\S*?[./-])\s+(?=[a-z0-9])", r"\1", tn.clean(text))
+
+
+def _published_version(rec, first_page, embedded_title):
+    """Recover publication state only when this source identifies itself and dates publication."""
+    doi = rec["doi"]["value"]
+    if rec["version"]["value"] is not None or rec["arxiv_id"]["value"] or not doi:
+        return
+    title = rec["title"]
+    independent_title = title["value"] if title["basis"] != "citation line" else embedded_title
+    name = tn.compact(independent_title)
+    if len(name) < 12:
+        return
+    front_matter = [(row["pid"], tn.collapse(_join_doi(row["text"])))
+                    for row in first_page if row["page"] == 1 and row["kind"] != "reference"]
+    dates = {}
+    for pid, text in front_matter:
+        date = PUBLICATION_DATE_RE.search(text) if PUBLICATION_HISTORY_RE.match(text) else None
+        if date:
+            dates.setdefault(date[1], pid)
+    for pid, text in front_matter:
+        if not SELF_CITATION_RE.match(text):
+            continue
+        cited_doi = DOI_RE.search(text)
+        if not cited_doi or cited_doi[1].casefold() != doi.casefold():
+            continue
+        prefix = text[:cited_doi.start()]
+        year = re.search(r"\(((?:19|20)\d{2})\)", prefix)
+        if not year or year[1] not in dates:
+            continue
+        cited_title = prefix[year.end():]
+        if any(tn.compact(cited_title[:end.start()]) == name for end in re.finditer(r"\.\s+", cited_title)):
+            _set(rec, "version", "Published article (revision not stated)",
+                 "%s (matching title and DOI); %s (publication date)" % (pid, dates[year[1]]), "medium")
+            return
+
+
 def _case_lookup(obj, keys, depth=0):
     if depth > 4:
         return None
@@ -68,11 +115,9 @@ def _case_lookup(obj, keys, depth=0):
                 r = _case_lookup(v, keys, depth + 1)
                 if r is not None:
                     return r
-    elif isinstance(obj, list):
-        for v in obj[:5]:
-            r = _case_lookup(v, keys, depth + 1)
-            if r is not None:
-                return r
+    elif isinstance(obj, list) and len(obj) == 1:
+        # The caller must select an entry before reading bibliographic data from a multi-source list.
+        return _case_lookup(obj[0], keys, depth + 1)
     return None
 
 
@@ -151,7 +196,7 @@ def guess(doc, case=None, case_entry=None):
     stamps += [{"pid": "%s:p1.header" % doc.get("source_id", "S1"), "page": 1, "kind": "body", "text": t}
                for t in (meta.get("page1_lines") or [])]
     for p in stamps + front + paras[-40:]:
-        t = re.sub(r"(10\.\d{4,9}/\S*?[./-])\s+(?=[a-z0-9])", lambda g: g.group(1), tn.clean(p["text"]))
+        t = _join_doi(p["text"])
         m = DOI_RE.search(t)
         if m and p["kind"] != "reference" and (p["page"] <= 2 or not re.search(r"\(\d{4}\)|et al", t)):
             doi = re.sub(r"\.(t|g|s|e)\d{3}$", "", m.group(1).rstrip("."))  # PLOS table/figure DOIs
@@ -160,14 +205,16 @@ def guess(doc, case=None, case_entry=None):
         if m and p["page"] <= 2:
             _set(rec, "arxiv_id", m.group(1), p["pid"], "high")
             if m.group(m.lastindex) and m.group(m.lastindex).lower().startswith("v"):
-                _set(rec, "version", "arXiv " + m.group(m.lastindex), p["pid"], "high")
+                version = "arXiv " + m.group(m.lastindex)
+                date = re.match(r"\s*(?:\[[^\]\r\n]+\]\s*)?(\d{1,2} [A-Z][a-z]{2} (?:19|20)\d{2})\b",
+                                t[m.end():])
+                if date:
+                    version += " (" + date[1] + ")"
+                _set(rec, "version", version, p["pid"], "high")
             if re.match(r"\d{4}\.", m.group(1)):
                 yy = int(m.group(1)[:2])
                 _set(rec, "year", 2000 + yy, p["pid"] + " (arXiv id %s: first submitted 20%02d)" % (m.group(1), yy),
                      "medium")
-            ym = re.search(r"\b\d{1,2} [A-Z][a-z]{2} ((19|20)\d{2})\b", t)
-            if ym:
-                rec["_version_date"] = ym.group(0)
         m = PMID_RE.search(t)
         if m and p["page"] <= 2:
             _set(rec, "pmid", m.group(1), p["pid"], "high")
@@ -264,20 +311,41 @@ def guess(doc, case=None, case_entry=None):
                 "; list truncated with et al." if "et al" in rec["_citation_authors"] else ""), "medium")
     if rec.get("_citation_title") and not rec["title"]["value"]:
         _set(rec, "title", rec["_citation_title"], "citation line", "medium")
-    if rec.get("_version_date") and rec["version"]["value"]:
-        rec["version"]["value"] += " (" + rec["_version_date"] + ")"
-    rec.pop("_version_date", None)
     rec.pop("_citation_title", None)
     rec.pop("_citation_authors", None)
     # 5) embedded PDF metadata, only if it looks like a real title / real person names
     mt = re.sub(r"#_#x([0-9A-Fa-f]{4});?", lambda m: chr(int(m.group(1), 16)), (meta.get("title") or "").strip())
-    if mt and len(mt) > 10 and " " in mt and not re.search(
+    embedded_title = None
+    if len(mt) > 10 and (" " in mt or tn.is_cjk(mt)) and not re.search(
             r"(untitled|microsoft word|\.(docx?|pdf|indd|qxd|tex|dvi|ps)$|^doi|^\S+_\S+$)", mt, re.I):
-        _set(rec, "title", tn.collapse(mt), "pdf_metadata", "medium")
+        title = embedded_title = tn.collapse(mt)
+        corroboration = next((p["pid"] for p in stamps + first_page[:15]
+                              if p["page"] == 1 and tn.compact(p["text"]) == tn.compact(title)), None)
+        guessed_title = rec["title"]["value"]
+        repairs_word_boundaries = (
+            guessed_title and tn.compact(guessed_title) == tn.compact(title)
+            and tn.word_count(title) > tn.word_count(guessed_title)
+        )
+        if (corroboration and (tn.is_cjk(title) or repairs_word_boundaries)
+                and not str(rec["title"]["basis"]).startswith("case.json")):
+            rec["title"] = {"value": title, "basis": "pdf_metadata (confirmed at %s)" % corroboration,
+                            "confidence": "high"}
+        else:
+            _set(rec, "title", title, "pdf_metadata", "medium")
     ma = re.sub(r"#_#x([0-9A-Fa-f]{4});?", lambda m: chr(int(m.group(1), 16)), (meta.get("author") or "").strip())
     ma = re.sub(r"&#x([0-9A-Fa-f]+);", lambda m: chr(int(m.group(1), 16)), ma)
     if ma and len(ma) > 3 and re.search(r"[A-Za-z]+\s+[A-Za-z]", ma) and not re.search(r"\d", ma):
-        _set(rec, "authors", [a for a in _norm_authors(ma) if len(a) > 1], "pdf_metadata", "medium")
+        embedded = [a for a in _norm_authors(ma) if len(a) > 1]
+        guessed = rec["authors"]["value"] or []
+        if (guessed and embedded != guessed and len(embedded) >= len(guessed)
+                and not str(rec["authors"]["basis"]).startswith("case.json")
+                and all(any(a == name or name.startswith(a + " ") for name in embedded) for a in guessed)):
+            first_lines = [tn.collapse(p["text"]) for p in stamps + first_page[:20] if p["page"] == 1]
+            if all(any(re.search(r"(?<!\w)" + re.escape(tn.collapse(author)) + r"(?!\w)", line, re.I)
+                       for line in first_lines) for author in embedded):
+                rec["authors"] = {"value": embedded, "basis": "pdf_metadata (full names confirmed on page 1)",
+                                  "confidence": "high"}
+        _set(rec, "authors", embedded, "pdf_metadata", "medium")
     # 6) older first-page heuristic for non-PDF material: first long non-banner line, authors follow it
     if first_page and not fp:
         cands = [p for p in first_page[:8] if p["kind"] in ("body", "heading", "fragment")
@@ -298,6 +366,10 @@ def guess(doc, case=None, case_entry=None):
                     _set(rec, "authors", names, p["pid"], "low")
                     break
     for p in stamps:
+        conference = CONFERENCE_HEADER_RE.match(tn.collapse(p["text"]))
+        if conference:
+            _set(rec, "venue", "%s %s" % conference.groups(), p["pid"] + " (page-1 header)", "high")
+            _set(rec, "year", int(conference[2]), p["pid"] + " (page-1 header)", "high")
         m = re.search(r"(proceedings of [^,]{5,160}?|conference|workshop|symposium)[^.]{0,200}?\b((?:19|20)\d{2})\b",
                       p["text"], re.I) or re.search(r"(©|\(c\)|c⃝|copyright)\s*((?:19|20)\d{2})", p["text"], re.I)
         if m:
@@ -324,18 +396,22 @@ def guess(doc, case=None, case_entry=None):
         if m:
             _set(rec, "venue", m.group(5).strip(), p["pid"], "medium")
             break
-    for p in front:
-        m = VERSION_RE.search(p["text"])
+    for p in stamps + first_page:
+        if p["page"] != 1 or p["kind"] == "reference":
+            continue
+        m = VERSION_RE.match(tn.collapse(p["text"]))
         if m:
-            _set(rec, "version", tn.collapse(m.group(0)), p["pid"], "medium")
+            _set(rec, "version", m.group(0), p["pid"], "medium")
             break
+    _published_version(rec, first_page + stamps, embedded_title)
+    for p in front:
         m = re.search(r"(creative commons|CC[- ]BY[- A-Z0-9.]*)", p["text"], re.I)
         if m:
             _set(rec, "license", tn.collapse(m.group(0)), p["pid"], "medium")
     if rec["doi"]["value"] and not rec["url"]["value"]:
         _set(rec, "url", "https://doi.org/" + rec["doi"]["value"], "derived_from_doi", "high")
     if rec["arxiv_id"]["value"] and not rec["url"]["value"]:
-        v = rec["version"]["value"] or ""
+        v = str(rec["version"]["value"] or "")
         vm = re.search(r"v\d+", v)
         _set(rec, "url", "https://arxiv.org/abs/" + rec["arxiv_id"]["value"] + (vm.group(0) if vm else ""),
              "derived_from_arxiv_id", "high")

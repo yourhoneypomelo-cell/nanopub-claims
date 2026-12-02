@@ -4,6 +4,7 @@ Severity: ``error`` makes the claim not count as supported; ``warn`` is reported
 All tests are deterministic string/structure tests, so two runs on the same draft give the same verdicts.
 """
 import re
+from decimal import Decimal, InvalidOperation
 
 from . import textnorm as tn
 
@@ -16,7 +17,9 @@ RULES = {
     "Q06_NUMBER_MISMATCH": ("error", "a number in the statement does not occur in any located evidence"),
     "Q25_NUMBER_NOT_IN_QUOTE": ("warn", "a number of the statement is in the paragraph but not in the quoted "
                                        "span: quote the clause that carries it"),
-    "Q07_HEDGE_LOST": ("warn", "evidence is hedged (may/suggest/...) but certainty says asserted"),
+    "Q26_MIXED_CLAUSE_EVIDENCE": ("error", "contrasting clauses assign the claimed direction or value to a "
+                                          "different subject; cite the clause that supports this subject"),
+    "Q07_HEDGE_LOST": ("warn", "evidence is hedged (may/suggest/...) but the claim says it is certain"),
     "Q08_NEGATION_MISMATCH": ("error", "evidence is negated but the claim is not (or the reverse)"),
     "Q09_SUBJECT_NOT_IN_EVIDENCE": ("warn", "subject term does not appear in evidence or its paragraph"),
     "Q10_OBJECT_NOT_IN_EVIDENCE": ("warn", "object term does not appear in evidence or its paragraph"),
@@ -65,12 +68,71 @@ NO_ASSOC = ["regardless", "irrespective", "independent of", "independently of", 
             "no difference", "did not differ", "not differ", "similar across", "与…无关",
             "不受"]
 CRITICAL = {"Q02_EVIDENCE_NOT_FOUND", "Q06_NUMBER_MISMATCH", "Q08_NEGATION_MISMATCH", "Q14_EVIDENCE_IN_REFERENCES",
-            "Q11_RELATION_UNKNOWN", "Q01_NO_EVIDENCE"}
+            "Q11_RELATION_UNKNOWN", "Q01_NO_EVIDENCE", "Q26_MIXED_CLAUSE_EVIDENCE"}
 UP = ("increase", "increased", "higher", "elevat", "upregulat", "enhanc", "rise", "raised", "gain", "more")
 DOWN = ("decrease", "decreased", "decline", "lower", "reduc", "downregulat", "loss", "drop", "fewer", "less")
 
 
 TABLE_ROW_RE = re.compile(r"(?:\b\d+(?:[.,]\d+)?[KkMm%]?\s+){4,}")
+MASS_SCALES = {
+    "kilograms": 3, "kilogram": 3, "kgs": 3, "kg": 3,
+    "grams": 0, "gram": 0, "g": 0,
+    "milligrams": -3, "milligram": -3, "mg": -3,
+    "micrograms": -6, "microgram": -6, "μg": -6, "ug": -6,
+    "nanograms": -9, "nanogram": -9, "ng": -9,
+    "picograms": -12, "picogram": -12, "pg": -12,
+}
+NUMBER_RE = re.compile(
+    r"((?:(?<![a-z0-9])[+-]\s*)?(?:(?:\d{1,3}(?:,\d{3})+|\d+)(?:\.\d+)?|(?<!\d)\.\d+)"
+    r"(?:e[+-]?\d+)?)(?:\s*(?:×|\bx\b|\*)\s*10\s*\^\s*([+-]?\d+))?"
+    r"(?:\s*([%‰]|percentage\s+points?\b|percent\b|per\s+cent\b))?", re.I
+)
+UNIT_RE = re.compile(r"\s*(" + "|".join(MASS_SCALES) + r"|[μu]?[mM]L|[mdc]?L|mm|cm|km|m|[μu]m|nm|"
+                     r"kPa|MPa|Pa|kHz|MHz|Hz|ms|s|hours?|minutes?|seconds?)\b"
+                     r"(?:\s*(?:/|·|\*)\s*(?:kg|g|mg|[μu]g|ng|mL|L|m|cm|mm|s)\b)?")
+
+
+def numeric_tokens(text):
+    """Map each signed quantity to a comparable value and its input spelling."""
+    values = {}
+    normalized = tn.clean(text)
+    for match in NUMBER_RE.finditer(normalized):
+        number, exponent, unit = match.groups()
+        unit = (unit or "").lower()
+        if unit.startswith("percentage"):
+            unit = "percentage point"
+        elif unit.startswith("per"):
+            unit = "%"
+        unit_match = UNIT_RE.match(normalized, match.end()) if not unit else None
+        if unit_match:
+            unit = re.sub(r"\s+", "", unit_match.group())
+        try:
+            number = re.sub(r"[\s,]", "", number)
+            value = Decimal(number + "e" + exponent if exponent else number)
+        except InvalidOperation:
+            continue
+        if unit in MASS_SCALES:
+            sign, digits, exp = value.as_tuple()
+            value = Decimal((sign, digits, exp + MASS_SCALES[unit]))
+            unit = "g"
+        values.setdefault((value, unit), normalized[match.start():unit_match.end() if unit_match else match.end()])
+    return values
+
+
+def missing_quantities(requested, evidence):
+    """Compare values against their quotes, allowing a bare value when the answer omits its unit."""
+    absent = []
+    for quantity, spelling in requested.items():
+        value, unit = quantity
+        if quantity in evidence:
+            continue
+        if not unit and any(e_value == value and e_unit not in ("%", "‰", "percentage point")
+                            for e_value, e_unit in evidence):
+            continue
+        if unit not in ("%", "‰", "percentage point") and (value, "") in evidence:
+            continue
+        absent.append(spelling)
+    return absent
 
 
 def _contains_term(term, texts):
@@ -96,6 +158,150 @@ def _dir(words):
     up = any(w in low for w in UP)
     down = any(w in low for w in DOWN)
     return "up" if up and not down else "down" if down and not up else None
+
+
+CONTRAST_CLAUSE = re.compile(r"\s*[,;，；]\s*(?:whereas\b|while\b|but\b|而|但)\s*", re.I)
+EXPLICIT_DIRECTION = re.compile(
+    r"(?P<up>\b(?:increase[sd]?|raise[sd]?|rose|risen)\b|增加|升高|上升|提高)"
+    r"|(?P<down>\b(?:decrease[sd]?|reduce[sd]?|lower(?:ed|s)?|fell|decline[sd]?)\b|降低|减少|下降)", re.I
+)
+REFERENTIAL_SUBJECT = re.compile(
+    r"^(?:it|they|this|these|that|those)\b|\b(?:same|former|latter)\b|^(?:该|此|其|同一|前者|后者)", re.I
+)
+EXPLICIT_HEDGE = re.compile(r"\b(?:may|might|could)\s+(?=[a-z])|\b(?:possibly|potentially)\b|可能|或许|也许", re.I)
+QUALIFIED_WORDING = [*tn.HEDGES, "can", "consistent with", "不能排除", "不排除"]
+RANGE_WITH_OUTCOME = re.compile(
+    r"(?P<trend>[^;]+?),\s*(?:rising|falling|ranging|varying|increasing|decreasing)\s+from\s+"
+    r"(?P<range>[^,;]+?\s+to\s+[^,;]+),\s*(?P<outcome>[^;]+)", re.I
+)
+RANGE_TREND = re.compile(r"\b(?:ranges?|ranged|varies|varied|changes?|changed|fluctuates?|fluctuated)\b", re.I)
+OUTCOME_VERB = re.compile(
+    r"\b(?:(?P<reach>reach(?:es|ed|ing)?)|(?P<achieve>achiev(?:e[sd]?|ing))"
+    r"|(?P<attain>attain(?:s|ed|ing)?)|(?P<meet>meet(?:s|ing)?|met)"
+    r"|(?P<exceed>exceed(?:s|ed|ing)?)|(?P<cross>cross(?:es|ed|ing)?))\s+", re.I
+)
+SUBJECT_QUALIFIER = re.compile(r"\b(?:between|in|of|among|within|from|for|under)\s+", re.I)
+TREND_COMPARATOR = re.compile(r"(?:between|in|of|among|within)\s+", re.I)
+SUBJECT_SINGULAR = {"differences": "difference", "levels": "level", "rates": "rate",
+                    "responses": "response", "scores": "score", "values": "value"}
+
+
+def _has_negation(text):
+    return bool(tn.has_any(text, tn.NEGATIONS) or tn.has_any(text, NO_ASSOC))
+
+
+def _subject_parts(text):
+    text = re.sub(r"^(?:the|a|an)\s+", "", tn.collapse(text), flags=re.I)
+    qualifier = SUBJECT_QUALIFIER.search(text)
+    boundary = qualifier.start() if qualifier else len(text)
+    head = text[:boundary].strip()
+    # Allow normal sentence casing and a common head noun's singular/plural form.
+    # Keep the rest of the phrase, including scientific labels, literal.
+    if head[:1].isupper() and head[1:2].islower():
+        head = head[0].lower() + head[1:]
+    prefix, space, noun = head.rpartition(" ")
+    return prefix + space + SUBJECT_SINGULAR.get(noun, noun), text[boundary:]
+
+
+def _same_bound_subject(trend, movement, statement):
+    head, qualifier = _subject_parts(trend[:movement.start()])
+    predicate_tail = trend[movement.end():].strip()
+    if TREND_COMPARATOR.match(predicate_tail):
+        if qualifier:
+            return False
+        qualifier = predicate_tail
+    return bool(head) and (head, qualifier) == _subject_parts(statement)
+
+
+def _negation_belongs_to_range(evidence, span, statement):
+    """Ignore a negated range endpoint only when the same subject and outcome are explicit."""
+    span = tn.collapse(span)
+    sentence = tn.collapse(evidence.get("sentence"))
+    if evidence.get("match") != "exact" or span.rstrip(".") != sentence.rstrip("."):
+        return False
+    match = RANGE_WITH_OUTCOME.fullmatch(span)
+    if not match or len(tn.sentences(span)) != 1:
+        return False
+    trend, range_text, outcome = match.group("trend", "range", "outcome")
+    if not _has_negation(range_text) or _has_negation(trend) or _has_negation(outcome):
+        return False
+    result = OUTCOME_VERB.match(outcome)
+    asserted = OUTCOME_VERB.search(statement)
+    movement = EXPLICIT_DIRECTION.search(trend) or RANGE_TREND.search(trend)
+    return bool(result and asserted and movement and result.lastgroup == asserted.lastgroup
+                and _same_bound_subject(trend, movement, statement[:asserted.start()])
+                and outcome[result.end():].rstrip(".").casefold() == statement[asserted.end():].rstrip(".").casefold())
+
+
+def _quantitative_clause_conflict(claim, located, paras, quantities):
+    """Keep an explicit directional quantity attached to its named subject within a contrast."""
+    subject = tn.collapse(claim.get("subject"))
+    expected = {"increases": "up", "decreases": "down"}.get(claim.get("relation"))
+    if not subject or not quantities or not expected:
+        return False
+    if tn.is_cjk(subject):
+        subject_re = re.compile(re.escape(tn.compact(subject)))
+    else:
+        subject_re = re.compile(r"(?<!\w)" + re.escape(subject) + r"(?!\w)", re.I)
+
+    mismatch = False
+    for evidence, paragraph in zip(located, paras):
+        span = evidence.get("span") or ""
+        if evidence.get("match") != "exact" or missing_quantities(quantities, numeric_tokens(span)):
+            continue
+        compact_span = tn.compact(span)
+        context = evidence.get("sentence") or paragraph or span
+        for sentence in tn.sentences(context):
+            if not compact_span or compact_span not in tn.compact(sentence):
+                continue
+            named_outcomes = []
+            for part in CONTRAST_CLAUSE.split(sentence):
+                direction = EXPLICIT_DIRECTION.search(part)
+                if not direction or tn.has_any(part, tn.NEGATIONS):
+                    continue
+                prefix = re.split(r"[,，]", part[:direction.start()])[-1].strip()
+                if not prefix or REFERENTIAL_SUBJECT.search(prefix):
+                    continue
+                subject_context = tn.compact(prefix) if tn.is_cjk(subject) else tn.collapse(prefix)
+                own = bool(subject_re.search(subject_context))
+                compact_part = tn.compact(part)
+                quoted = compact_span in compact_part or compact_part in compact_span
+                right_outcome = direction.lastgroup == expected and not missing_quantities(
+                    quantities, numeric_tokens(part[direction.end():])
+                )
+                named_outcomes.append((own, quoted, right_outcome))
+
+            if any(own and quoted and right_outcome for own, quoted, right_outcome in named_outcomes):
+                return False
+            other_has_value = any(not own and quoted and right_outcome
+                                  for own, quoted, right_outcome in named_outcomes)
+            named_subject_differs = any(own and not right_outcome for own, _, right_outcome in named_outcomes)
+            mismatch |= other_has_value and named_subject_differs
+    return mismatch
+
+
+def _mixed_clause_conflict(claim, spans, quantities):
+    """Detect a direction swap when opposing clauses and the named subject are explicit."""
+    relation = claim.get("relation")
+    expected = {"increases": "up", "decreases": "down"}.get(relation)
+    subject = tn.compact(claim.get("subject"))
+    if not expected or len(subject) < 5:
+        return False
+    clauses = [(part, tn.compact(part), _dir([part])) for span in spans for part in CONTRAST_CLAUSE.split(span)]
+    if any(subject in compact and (direction == expected or direction is None)
+           for _, compact, direction in clauses):
+        return False
+    for span in spans:
+        parts = CONTRAST_CLAUSE.split(span)
+        if len(parts) < 2:
+            continue
+        has_subject_conflict = any(subject in tn.compact(part) and _dir([part]) not in (None, expected)
+                                   for part in parts)
+        has_other_outcome = any(subject not in tn.compact(part) and _dir([part]) == expected and
+                                not missing_quantities(quantities, numeric_tokens(part)) for part in parts)
+        if has_subject_conflict and has_other_outcome:
+            return True
+    return False
 
 
 def check_claim(c, vocab, para_text_of):
@@ -125,7 +331,7 @@ def check_claim(c, vocab, para_text_of):
                        r"lead[s]?|outperform(s|ed)?|correlate[sd]?|bind[s]?|require[sd]?)\b", st, re.I)
     if COMPOUND_RE.search(st) or len(verbs) >= 3:
         add("Q03_COMPOUND_CLAIM")
-    if re.match(r"^(he|she|it|they|them|this|these|those|such)", (c.get("subject") or "").strip(), re.I):
+    if re.match(r"^(he|she|it|they|them|this|these|those|such)\b", (c.get("subject") or "").strip(), re.I):
         add("Q23_NOT_SELF_CONTAINED", "subject is a pronoun: %r" % c.get("subject"))
     m = CONTEXT_WORDS.search(st)
     if m and c.get("claim_type") not in ("method",):
@@ -159,32 +365,38 @@ def check_claim(c, vocab, para_text_of):
             ov = sum(1 for t in st_t if t in ev_t or t[:5] in ev_stems) / len(st_t)
             if ov < 0.4:
                 add("Q05_LOW_OVERLAP", round(ov, 2))
-        claim_pct = {n for n in tn.numbers(st)}
-        span_pct = re.findall(r"\d+(?:\.\d+)?\s*%", " ".join(spans))
-        extra = [x for x in span_pct if tn.numbers(x)[0] not in claim_pct]
+        nums = numeric_tokens(st)
+        span_nums = numeric_tokens(" ".join(spans))
+        span_pct = {k: v for k, v in span_nums.items() if k[1] == "%"}
+        claim_pct = {k for k in nums if k[1] == "%"}
+        extra = [display for value, display in span_pct.items() if value not in claim_pct]
         if claim_pct and extra and len(span_pct) >= 2 and c.get("claim_type") != "comparison" and c.get(
                 "relation") not in ("exceeds", "outperforms", "comparable_to", "differs_from"):
             add("Q22_EVIDENCE_NOT_MINIMAL", "evidence also states %s, which this claim does not use" % ", ".join(extra))
-        nums = [n for n in tn.numbers(st) if not re.fullmatch(r"(19|20)\d{2}", n) or True]
-        span_nums = set(tn.numbers(" ".join(spans)))
-        ev_nums = set(tn.numbers(" ".join(spans + paras)))
-        miss = [n for n in nums if n not in ev_nums and n.rstrip("0").rstrip(".") not in
-                {x.rstrip("0").rstrip(".") for x in ev_nums}]
+        para_nums = numeric_tokens(" ".join(paras))
+        miss = missing_quantities(nums, {**para_nums, **span_nums})
         if miss:
             add("Q06_NUMBER_MISMATCH", miss)
         else:
             # the number exists somewhere in the paragraph but not in the quoted span: the quote itself
             # does not support the claim, which is what a reviewer checks first
-            outside = [n for n in nums if n not in span_nums and n.rstrip("0").rstrip(".") not in
-                       {x.rstrip("0").rstrip(".") for x in span_nums}]
+            outside = missing_quantities(nums, span_nums)
             if outside:
                 add("Q25_NUMBER_NOT_IN_QUOTE", outside)
+        if _mixed_clause_conflict(c, spans, nums) or _quantitative_clause_conflict(c, located, paras, nums):
+            add("Q26_MIXED_CLAUSE_EVIDENCE")
         ev_hedge = tn.has_any(" ".join(spans), tn.HEDGES)
-        if ev_hedge and c.get("certainty") == "asserted":
+        explicit_hedge_omitted = (ev_hedge and not tn.has_any(st, QUALIFIED_WORDING)
+                                  and all(e["match"] == "exact" and EXPLICIT_HEDGE.search(tn.clean(span))
+                                          for e, span in zip(located, spans)))
+        if ev_hedge and (c.get("certainty") == "asserted" or explicit_hedge_omitted):
             add("Q07_HEDGE_LOST", ev_hedge)
-        neg_ev = bool(tn.has_any(" ".join(spans), tn.NEGATIONS)) or bool(tn.has_any(" ".join(spans), NO_ASSOC))
         neg_claim = c.get("certainty") == "negated" or c.get("relation") == "not_associated_with" or bool(
             tn.has_any(st, tn.NEGATIONS))
+        neg_ev = _has_negation(" ".join(spans))
+        if neg_ev and not neg_claim:
+            neg_ev = _has_negation(" ".join(span for e, span in zip(located, spans)
+                                           if not _negation_belongs_to_range(e, span, st)))
         if neg_ev != neg_claim and c.get("claim_type") != "limitation":
             add("Q08_NEGATION_MISMATCH", {"evidence_negated": neg_ev, "claim_negated": neg_claim})
         ctx = spans + paras
@@ -272,7 +484,7 @@ def support_status(c):
         return "not_supported"
     if errors:
         return "partially_supported" if direct else "not_supported"
-    downgrade = {"Q07_HEDGE_LOST", "Q12_RELATION_CUE_CONFLICT", "Q09_SUBJECT_NOT_IN_EVIDENCE",
+    downgrade = {"Q07_HEDGE_LOST", "Q12_RELATION_CUE_CONFLICT", "Q09_SUBJECT_NOT_IN_EVIDENCE", "Q25_NUMBER_NOT_IN_QUOTE",
                  "Q10_OBJECT_NOT_IN_EVIDENCE", "Q13_CITE_THROUGH"}
     if direct and not any(i["code"] in downgrade for i in c.get("quality_issues", [])):
         return "supported"

@@ -1,10 +1,9 @@
 """Step 1: read the case, extract every material, write the agent's reading pack and an early partial result."""
 import datetime
-import json
 import os
 import re
 
-from . import align, caseio, extract, meta, textnorm as tn
+from . import align, caseio, draftio, extract, finalize, meta, textnorm as tn
 
 CUE_RE = re.compile(r"\b(we (show|find|found|demonstrate|report|observe[d]?|propose|conclude)|our results|results "
                     r"(show|indicate|suggest)|significant(ly)?|increase[sd]?|decrease[sd]?|reduce[sd]?|decline[sd]?|"
@@ -12,6 +11,37 @@ CUE_RE = re.compile(r"\b(we (show|find|found|demonstrate|report|observe[d]?|prop
                     r"\d+(\.\d+)?\s*%|fold|in contrast|however|suggest|indicat|demonstrat|reveal)", re.I)
 SEC_WEIGHT = [(r"abstract|summary|摘要", 3), (r"conclu|结论", 3), (r"result|discussion|结果|讨论", 2),
               (r"introduction|background|引言", 0.5), (r"method|material|experiment|方法", 0.7)]
+SCOPE_LABEL = re.compile(
+    r"(?P<aside>\([^()\n]*\))|section\s+\d+(?:\.\d+)*|\b(?:abstract|introduction|methods|results|discussion|"
+    r"conclusions?)\b(?!\s+subsections?\b)|['‘\"](?P<title>[^'’\"\n]{2,96})['’\"]", re.I,
+)
+SCOPE_PAGES = re.compile(r"\(\s*(?:pp?\.|pages?)\s*(\d{1,4})(?:\s*[-–—]\s*(\d{1,4}))?\s*\)", re.I)
+
+
+def requested_blocks(task):
+    """Suggest a first pass for split tasks that explicitly name sections in their scope."""
+    start = re.search(r"\b(?:from|in|of)\s+(?:the\s+)?(?=[‘'\"]|\b(?:section|abstract|introduction|methods|"
+                      r"results|discussion|conclusion)\b)", task, re.I)
+    if not start:
+        return []
+    scope = re.split(r"[.!?](?=\s+[A-Z]|\s*$)|\n|\binto\s+atomic\b", task[start.end():], maxsplit=1)[0]
+    mentions = [mention for mention in SCOPE_LABEL.finditer(scope) if not mention["aside"]]
+    blocks = []
+    for i, mention in enumerate(mentions):
+        cited_title = mention["title"]
+        title = cited_title or mention[0].title()
+        stop = mentions[i + 1].start() if i + 1 < len(mentions) else len(scope)
+        page_match = SCOPE_PAGES.search(scope, mention.end(), stop)
+        pages = None
+        if page_match:
+            start_page, end_page = int(page_match[1]), int(page_match[2] or page_match[1])
+            if 1 <= start_page <= end_page:
+                pages = [start_page, end_page]
+                if (cited_title and i and mentions[i - 1]["title"] and not blocks[-1]["page_range"]
+                        and re.fullmatch(r"\s*(?:,\s*|and\s+)", scope[mentions[i - 1].end():mention.start()], re.I)):
+                    blocks[-1]["page_range"] = pages
+        blocks.append({"label": title, "page_range": pages, "run_in": bool(cited_title)})
+    return blocks if len(blocks) >= 2 else []
 
 
 def _sec_w(section):
@@ -44,15 +74,77 @@ def candidates(docs, limit=80):
     return [{"pid": pid, "section": sec, "sentence": s, "score": round(sc, 2)} for sc, pid, sec, s in keep]
 
 
+def _save_checkpoint(output, cid, contract, sources, problems, status, reason):
+    result = {"case_id": cid, "run_status": status,
+              "status_reason": reason + ("; problems: " + " | ".join(problems) if problems else ""),
+              "sources": [{k: v for k, v in source.items() if k != "metadata_basis"} for source in sources],
+              "claims": [], "answers": [], "uncertainties": list(problems), "limitations": ["early checkpoint"],
+              "change_log": []}
+    delivered = finalize.project_contract(contract, result, {})
+    finalize._write_result(output, delivered)
+
+
+def _input_files(case_path, task_path, materials):
+    # Include raw files even when extraction converts a JSON source to text. Inline sources are in case.json.
+    paths = [case_path, *([task_path] if task_path else []),
+             *(m["path"] for m in materials if m["kind"] == "file")]
+    try:
+        return [[os.path.abspath(path), meta.sha256_file(path)] for path in paths]
+    except OSError:
+        return None
+
+
+class PrepareConflict(ValueError):
+    """The work directory contains saved evidence for inputs we cannot match."""
+
+
+def _saved_checkpoint(work, output):
+    try:
+        pack = caseio.read_json(os.path.join(work, "pack.json"))
+        checkpoint = pack.get("prepare_checkpoint")
+        if isinstance(checkpoint, dict) and checkpoint.get("output") == os.path.abspath(output):
+            return checkpoint
+    except (OSError, ValueError, AttributeError):
+        pass
+    return None
+
+
 def run(input_dir, work, output):
     os.makedirs(work, exist_ok=True)
-    os.makedirs(output, exist_ok=True)
     case, task, case_path, task_path, err = caseio.load_case(input_dir)
     cid = caseio.case_id(case, input_dir)
     mats = caseio.find_materials(case, input_dir, case_path)
     docs, sources, problems = [], [], []
     if err:
         problems.append(err)
+    if not mats:
+        problems.append("no material file or inline text found in case.json or %s" % input_dir)
+    contract = caseio.find_contract(case)
+    fields = [f if isinstance(f, dict) else {"name": str(f)} for f in (caseio.contract_fields(contract) or [])]
+    if not fields and isinstance(contract, (list, dict)):
+        fields = [{"name": str(x)} for x in contract]
+    items = caseio.task_items(case)
+    result_path = os.path.join(output, "result.json")
+    previous = _saved_checkpoint(work, output) if not err else None
+    known_inputs = previous.get("input_files") if previous else None
+    same_inputs = known_inputs and _input_files(case_path, task_path, mats) == known_inputs
+    if not same_inputs and (draftio.parts(work) or os.path.isdir(os.path.join(work, ".guard"))
+                            or os.path.isfile(os.path.join(work, "result.sha256"))):
+        raise PrepareConflict("This work directory contains prior drafts or checked evidence for different or "
+                              "unverified inputs. Run prepare with fresh --work and --output directories.")
+
+    os.makedirs(output, exist_ok=True)
+    keep_result = False
+    if same_inputs:
+        try:
+            result = caseio.read_json(result_path)
+            keep_result = (isinstance(result, dict) and result.get("case_id") == cid
+                           and meta.sha256_file(result_path) != previous["empty_result_sha256"])
+        except (OSError, ValueError, KeyError):
+            pass
+    if not keep_result:
+        _save_checkpoint(output, cid, contract, sources, problems, "partial" if mats else "cannot_determine",
+                         "material extraction started; claims and answers are pending")
     for m in mats:
         sid = m["source_id"]
         if m["kind"] == "inline":
@@ -69,17 +161,11 @@ def run(input_dir, work, output):
                 continue
         else:
             path = m["path"]
-        doc = extract.build_document(sid, path, work)
-        if not doc["paragraphs"]:
-            # retry once: OCR pipelines fail intermittently (temp dir, tesseract process), and a source
-            # with 0 paragraphs makes every later quote check fail
-            import shutil as _sh
+        try:
             doc = extract.build_document(sid, path, work)
-            if doc["paragraphs"]:
-                doc["extraction"]["retried"] = True
-            elif _sh.which("pdftoppm") or _sh.which("tesseract"):
-                problems.append("%s: extraction returned no paragraphs even after a retry (%s)" % (
-                    sid, "; ".join(doc["extraction"].get("errors") or [])[:200]))
+        except (OSError, UnicodeError) as e:
+            problems.append("%s: cannot extract %s (%s)" % (sid, path, e))
+            continue
         doc["original_path"] = m.get("path") or "case.json" + (m.get("case_pointer") or "")
         doc["case_pointer"] = m.get("case_pointer")
         entry = caseio.entry_for(case, m.get("case_pointer"))
@@ -95,37 +181,47 @@ def run(input_dir, work, output):
         if not doc["paragraphs"]:
             problems.append("%s (%s): no readable text: %s" % (sid, doc["original_path"],
                                                                 "; ".join(doc["extraction"].get("errors") or [])))
+        else:
+            for error in doc["extraction"].get("ocr_errors", []):
+                problems.append("%s: %s" % (sid, error))
         docs.append(doc)
         sources.append(src)
         extract.dump(doc, os.path.join(work, "doc_%s.json" % sid))
-    if not mats:
-        problems.append("no material file or inline text found in case.json or %s" % input_dir)
-    contract = caseio.find_contract(case)
-    fields = [f if isinstance(f, dict) else {"name": str(f)} for f in (caseio.contract_fields(contract) or [])]
-    if not fields and contract:
-        # list-shaped contract: the field names are the list items
-        fields = [{"name": str(x)} for x in contract] if isinstance(contract, list) else             [{"name": str(x)} for x in contract.keys()] if isinstance(contract, dict) else []
-    items = caseio.task_items(case)
+        if not keep_result:
+            _save_checkpoint(output, cid, contract, sources, problems, "partial",
+                             "material extraction in progress; claims and answers are pending")
+    blocks = [] if items else requested_blocks(task)
     pack = {"case_id": cid, "case_path": case_path, "task_path": task_path, "sources": sources,
             "contract_fields": fields, "contract_raw": contract, "task_items": items, "problems": problems,
             "created": datetime.datetime.utcnow().replace(microsecond=0).isoformat() + "Z"}
+    if blocks:
+        pack["requested_blocks"] = blocks
+    if keep_result:
+        pack["prepare_checkpoint"] = previous
+    else:
+        _save_checkpoint(output, cid, contract, sources, problems,
+                         "partial" if any(doc["paragraphs"] for doc in docs) else "cannot_determine",
+                         "prepare finished; claims and answers are pending")
+        input_files = _input_files(case_path, task_path, mats) if not err else None
+        if input_files:
+            pack["prepare_checkpoint"] = {"output": os.path.abspath(output), "input_files": input_files,
+                                          "empty_result_sha256": meta.sha256_file(result_path)}
     extract.dump(pack, os.path.join(work, "pack.json"))
     with open(os.path.join(work, "paragraphs.md"), "w", encoding="utf-8") as f:
         for d in docs:
             f.write("# %s  %s\n\n" % (d["source_id"], d["original_path"]))
             f.write(extract.table_of_paragraphs(d) + "\n\n")
     with open(os.path.join(work, "hints.md"), "w", encoding="utf-8") as f:
-        f.write("# Read this first: everything prepare already found\n\n")
+        f.write("# Case materials and reading task\n\n")
         f.write("- case_id: `%s`; material files: %s\n" % (cid, ", ".join(s["file"] for s in sources) or "none"))
-        mins = 0
-        try:
-            import re as _re
-            for p in (_re.findall(r"(\d+)\s*(seconds|s\b|分钟|minutes)", task or "")):
-                mins = max(mins, int(p[0]) // 60 if p[1] in ("seconds", "s") else int(p[0]))
-        except Exception:
-            pass
-        f.write("- Time limit: about %d minutes for the whole run. You may make at most ~20 tool calls; "
-                "do not re-read files prepare made.\n" % (mins or 15))
+        if task.strip():
+            f.write("\n## Original task (task.md)\n\n")
+            if len(task) <= 5000:
+                f.write(task.rstrip() + "\n")
+            else:
+                f.write("Read the complete task at `%s` before drafting. The excerpt below is abridged.\n\n" % task_path)
+                f.write(task[:5000].rstrip() + "\n")
+        f.write("\n## Extracted materials and output\n\n")
         if problems:
             f.write("- PROBLEMS with the material (say so in `limitations`): %s\n" % " | ".join(problems))
         for s in sources:
@@ -139,29 +235,45 @@ def run(input_dir, work, output):
                 f.write("  - metadata not found: %s (keep null and say so in `uncertainties`)\n" % ", ".join(
                     s["metadata_missing"]))
         if contract:
-            fields = [fd["name"] for fd in caseio.contract_fields(contract)]
-            f.write("- output_contract fields (all are filled by finalize): %s\n" % ", ".join(fields))
+            names = [field["name"] for field in fields]
+            f.write("- output_contract fields: %s. Consult the contract in case.json for types or constraints "
+                    "that affect your answer.\n" % ", ".join(names))
         if items:
             f.write("- Case items to decide (answer each by id): %s\n" % ", ".join(
                 "%s (%s)" % (it["item_id"], it["kind"]) for it in items))
         if any(d["paragraphs"] for d in docs):
-            f.write("- Claim format in one line: after `np.py show <pid>`, call `np.py apply -` with "
-                    "{\"claims\": [{\"from\": \"<pid>#<ref>\"}, ...]} for every stub you keep. Do not write claims by "
-                    "hand and do not analyse more than one paragraph before writing.\n")
+            f.write("- To draft claims, use `np.py apply <batch-file>` with clause references or "
+                    "`np.py add <batch-file>` with exact quotes. "
+                    "Keep each claim grounded, separate from its neighbors, and explicit about context.\n")
+            f.write("- Send flat draft rows. The scripts read source metadata, bind cited text and pages, "
+                    "generate identifiers, and build the case's nested output fields. Save the first draft "
+                    "before checking `contract_check` for anything unresolved.\n")
+            if not items:
+                if blocks:
+                    f.write("\n## First pass through the requested sections\n\n"
+                            "Save one supported key finding per section or page block before repairing individual claims. "
+                            "Use the original task for any scope this list misses.\n\n")
+                    for block in blocks:
+                        pages = block["page_range"]
+                        page_hint = " (PDF pages %d–%d)" % tuple(pages) if pages else ""
+                        f.write("- %s%s\n" % (block["label"], page_hint))
+                f.write("- Minimal claim batch. Replace the example values with the actual claim and evidence. "
+                        "Save it as a UTF-8 file in the work directory and run `np.py apply <batch-file>`.\n\n"
+                        "```json\n"
+                        '{"claims":[{"from":"S1:p2.3#1","statement":"Treatment reduced the observed error.",'
+                        '"subject":"Treatment","relation":"decreases","object":"observed error"}]}\n'
+                        "```\n")
         steps = []
         if any(d["paragraphs"] for d in docs):
             steps.append("`np.py show <pid>` on the in-scope paragraph(s) (see sections.md)")
         if items:
             steps.append("read items.md (each item with its likely paragraphs)")
-        steps += ["`np.py add` each batch (<=8 items) and fix what it reports",
-                  "`np.py finalize`, then stop"]
+        steps += ["save grounded drafts in batches", "`np.py finalize`"]
         f.write("- Suggested steps: %s.\n" % " -> ".join(steps))
-        f.write("\nDo not open case.json or task.md again; their content that matters is above.\n")
         if any((s.get("extraction") or {}).get("ocr") for s in sources):
-            f.write("\nThe material has no text layer and was OCR'd already (tesseract). The OCR text in "
-                    "`show <pid>` is the citable source: cite it by clause as usual. Do not run OCR or render "
-                    "pages yourself; evidence from it is checked against the OCR text (page_verified=false).\n")
-        f.write("\nNever write /app/output/result.json yourself: only `np.py finalize` writes it.\n")
+            f.write("\nFor scanned pages, review the available OCR text and check ambiguous readings against the page "
+                    "image if possible. OCR quotes are text matches, with page_verified=false.\n")
+        f.write("\nUse `np.py finalize` to write the checked result.json and exports.\n")
     with open(os.path.join(work, "sections.md"), "w", encoding="utf-8") as f:
         f.write("# Section map: each section and its body paragraphs in reading order\n\n"
                 "Use these ids with `np.py show <pid>`. 'first paragraph of the Discussion' = the first id listed "
@@ -203,20 +315,16 @@ def run(input_dir, work, output):
                     if len(shown) == 4:
                         break
                 for p in shown:
-                    f.write("- [%s] p.%s (%s) %s\n" % (p["pid"], p["page"], p.get("section") or "-",
-                                                     p["text"][:600]))
+                    f.write("- [%s] p.%s (%s)\n" % (p["pid"], p["page"], p.get("section") or "-"))
+                    terms = set(tn.tokens(it["text"]))
+                    sentences = list(enumerate(tn.sentences(p["text"]), 1))
+                    ranked = sorted(sentences, key=lambda row: -len(set(tn.tokens(row[1])) & terms))
+                    for number, sentence in ranked[:2]:
+                        preview = sentence if len(sentence) <= 400 else sentence[:395] + " […]"
+                        f.write("  - `%s#%d` %s\n" % (p["pid"], number, preview))
                 f.write("\n")
     with open(os.path.join(work, "candidates.md"), "w", encoding="utf-8") as f:
         f.write("# Candidate claim sentences (ranked by section and cue words; you still decide)\n\n")
         for c in cands:
             f.write("- [%s] (%s) %s\n" % (c["pid"], c["section"] or "-", c["sentence"]))
-    early = {"case_id": cid, "run_status": "partial" if docs and not problems else "failed",
-             "status_reason": "prepare finished; claims not yet extracted" + (
-                 "; problems: " + " | ".join(problems) if problems else ""),
-             "sources": [{k: v for k, v in s.items() if k != "metadata_basis"} for s in sources],
-             "claims": [], "answers": [], "uncertainties": problems, "limitations": ["early checkpoint"]}
-    for fdef in fields:
-        name = fdef["name"] if isinstance(fdef, dict) else str(fdef)
-        early.setdefault(name, None)
-    extract.dump(early, os.path.join(output, "result.json"))
     return pack, docs, cands

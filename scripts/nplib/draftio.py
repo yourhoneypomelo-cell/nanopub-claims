@@ -14,6 +14,50 @@ import re
 LIST_KEYS = ("claims", "answers", "uncertainties", "limitations")
 
 
+def identify_claims(rows, existing):
+    """Assign IDs to new anonymous rows and skip exact replays of existing content."""
+    def key(row):
+        return json.dumps({name: value for name, value in row.items() if name != "claim_id"}, sort_keys=True)
+
+    identified = {str(row["claim_id"]): key(row) for row in existing if isinstance(row, dict) and row.get("claim_id")}
+    seen = {key(row) for row in existing if isinstance(row, dict)}
+    next_id = max([int(re.sub(r"[^0-9]", "", value) or 0) for value in identified] + [0]) + 1
+    reserved = {str(row["claim_id"]) for row in rows if isinstance(row, dict) and row.get("claim_id")}
+    saved, replayed = [], 0
+    for row in rows:
+        if not isinstance(row, dict):
+            continue
+        signature = key(row)
+        identifier = str(row["claim_id"]) if row.get("claim_id") else None
+        if identified.get(identifier) == signature or (identifier is None and signature in seen):
+            replayed += 1
+            continue
+        if identifier is None and "statement" in row:
+            while "C%02d" % next_id in reserved:
+                next_id += 1
+            identifier = "C%02d" % next_id
+            next_id += 1
+            row = dict(row, claim_id=identifier)
+        if identifier is not None:
+            identified[identifier] = signature
+        seen.add(signature)
+        saved.append(row)
+    return saved, replayed
+
+
+def split_rows(rows):
+    """Separate a bare list into claim and answer rows using the draft-reader convention."""
+    claims, answers = [], []
+    for row in rows:
+        if not isinstance(row, dict):
+            continue
+        if "statement" not in row and any(key in row for key in ("question_id", "verdict", "answer")):
+            answers.append(row)
+        else:
+            claims.append(row)
+    return {"claims": claims, "answers": answers}
+
+
 def _loose_json(text):
     t = text.lstrip("﻿").strip()
     m = re.search(r"```(?:json|jsonl)?\s*(.*?)```", t, re.S)
@@ -63,13 +107,7 @@ def load(work, draft_path=None):
             problems.append("%s could not be parsed: %s" % (os.path.basename(f), str(e)[:120]))
             continue
         if isinstance(data, list):
-            for row in data:
-                if isinstance(row, dict) and ("question_id" in row or "verdict" in row or "answer" in row) and \
-                        "statement" not in row:
-                    merged["answers"].append(row)
-                elif isinstance(row, dict):
-                    merged["claims"].append(row)
-            continue
+            data = split_rows(data)
         if not isinstance(data, dict):
             problems.append("%s holds neither an object nor a list" % os.path.basename(f))
             continue

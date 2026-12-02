@@ -33,10 +33,11 @@ text, Markdown, HTML, JATS/XML, JSON materials and inline text in `case.json`. W
 ## Limits
 
 - Values shown only inside figure images are not read; the caption text can be claimed.
-- Table cells are extracted as text blocks; complex tables may lose column alignment.
+- Table cells can be extracted as text blocks with lost column alignment. Render the original
+  page with `np.py page SOURCE PAGE` to inspect the layout and retain its page location.
 - `page` is the PDF page index, not the printed page number.
-- Checks are lexical: they detect wrong numbers, lost negation/hedges, wrong direction words and missing
-  terms; they cannot prove semantic entailment.
+- Checks of quantities and wording catch several inconsistencies. Scientific interpretation,
+  table cell attribution and proof of entailment remain reading tasks.
 - Confidence is a rule score (factors listed), not a calibrated probability.
 
 ## Self-check

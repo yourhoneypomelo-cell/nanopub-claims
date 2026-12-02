@@ -110,8 +110,13 @@ def main():
             fails.append("normalised/fuzzy match failed: %s" % fz)
     finally:
         shutil.rmtree(tmp, ignore_errors=True)
-    print(json.dumps({"tests": len(CLAIMS) + 4, "failed": len(fails), "failures": fails}, ensure_ascii=False,
-                     indent=1))
+    total = len(CLAIMS) + 4
+    failed = len(fails)
+    if report_path := os.environ.get("CONTINUITY_REPORT"):
+        with open(report_path, "w", encoding="utf-8") as report:
+            json.dump({"schema": "test-summary.v1", "total": total, "passed": total - failed,
+                       "failed": failed, "errors": 0, "skipped": 0}, report)
+    print(json.dumps({"tests": total, "failed": failed, "failures": fails}, ensure_ascii=False, indent=1))
     return 1 if fails else 0
 
 
